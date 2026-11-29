@@ -23,6 +23,7 @@ import {
   fetchCallsFromSupabase,
   insertCallToSupabase,
   mapCallRowToAuditRecord,
+  supabase,
   type SupabaseCallRow,
 } from './lib/supabase';
 import { safeFetchJson } from './lib/safeFetchJson';
@@ -200,7 +201,7 @@ export default function App() {
   const [summaryError, setSummaryError] = useState<string | null>(null);
 
   const [cloudRows, setCloudRows] = useState<SupabaseCallRow[]>([]);
-  const [isSyncingCalls, setIsSyncingCalls] = useState<boolean>(false);
+  const [isManualSyncing, setIsManualSyncing] = useState<boolean>(false);
   const [supabaseError, setSupabaseError] = useState<string | null>(null);
   const [sessionRichRecords, setSessionRichRecords] = useState<Record<string, AuditRecord>>({});
   const [adminCompanyFilter, setAdminCompanyFilter] = useState<string>('all');
@@ -209,31 +210,49 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const isAuthenticated = Boolean(authSession?.isAuthenticated);
+  const authRole = authSession?.role;
+  const authCompanyName = authSession?.companyName;
+  const authToken = authSession?.authToken;
+
   const td = TRANSLATIONS[language].dashboard;
   const tf = TRANSLATIONS[language].footer;
   const ta = TRANSLATIONS[language].auth;
 
   const refreshAuthSessionQuota = useCallback(async () => {
-    if (!authSession?.isAuthenticated || !authSession.authToken) return;
+    if (!isAuthenticated || !authToken) return;
     try {
       const { data } = await safeFetchJson<{
         success?: boolean;
         session?: Partial<AuthSession>;
       }>('/api/auth/login', {
         headers: {
-          Authorization: `Bearer ${authSession.authToken}`,
+          Authorization: `Bearer ${authToken}`,
         },
       });
       if (data.success && data.session) {
         setAuthSession((prev) => {
           if (!prev) return prev;
+          const nextName = data.session?.companyName || prev.companyName;
+          const nextApiKey = data.session?.apiKey ?? prev.apiKey;
+          const nextLimit = data.session?.callsLimit ?? prev.callsLimit;
+          const nextUsed = data.session?.callsUsed ?? prev.callsUsed;
+          const nextChat = data.session?.telegramChatId ?? prev.telegramChatId;
+          if (
+            nextName === prev.companyName &&
+            nextApiKey === prev.apiKey &&
+            nextLimit === prev.callsLimit &&
+            nextUsed === prev.callsUsed &&
+            nextChat === prev.telegramChatId
+          ) {
+            return prev;
+          }
           const next: AuthSession = {
             ...prev,
-            companyName: data.session?.companyName || prev.companyName,
-            apiKey: data.session?.apiKey ?? prev.apiKey,
-            callsLimit: data.session?.callsLimit ?? prev.callsLimit,
-            callsUsed: data.session?.callsUsed ?? prev.callsUsed,
-            telegramChatId: data.session?.telegramChatId ?? prev.telegramChatId,
+            companyName: nextName,
+            apiKey: nextApiKey,
+            callsLimit: nextLimit,
+            callsUsed: nextUsed,
+            telegramChatId: nextChat,
           };
           try {
             localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(next));
@@ -246,32 +265,38 @@ export default function App() {
     } catch {
       // ignore transient refresh failure
     }
-  }, [authSession?.isAuthenticated, authSession?.authToken]);
+  }, [isAuthenticated, authToken]);
 
-  const syncCallsFromSupabase = useCallback(async () => {
-    if (!isAuthenticated || !authSession) return;
-    setIsSyncingCalls(true);
-    const companyFilter =
-      authSession.role === 'company' ? authSession.companyName : undefined;
-    const { rows, error } = await fetchCallsFromSupabase(companyFilter);
-    if (error) {
-      setSupabaseError(error);
-    } else {
-      setSupabaseError(null);
-      setCloudRows(rows);
-    }
-    setIsSyncingCalls(false);
-  }, [isAuthenticated, authSession]);
+  const syncCallsFromSupabase = useCallback(
+    async (silent = false) => {
+      if (!isAuthenticated || !authRole) return;
+      if (!silent) {
+        setIsManualSyncing(true);
+      }
+      const companyFilter = authRole === 'company' ? authCompanyName : undefined;
+      const { rows, error } = await fetchCallsFromSupabase(companyFilter);
+      if (error) {
+        setSupabaseError(error);
+      } else {
+        setSupabaseError(null);
+        setCloudRows(rows);
+      }
+      if (!silent) {
+        setIsManualSyncing(false);
+      }
+    },
+    [isAuthenticated, authRole, authCompanyName]
+  );
 
   const syncTenantCompanies = useCallback(async () => {
-    if (!isAuthenticated || authSession?.role !== 'admin' || !authSession.authToken) return;
+    if (!isAuthenticated || authRole !== 'admin' || !authToken) return;
     try {
       const { data } = await safeFetchJson<{
         success?: boolean;
         companies?: CompanyTenantRecord[];
       }>('/api/companies', {
         headers: {
-          Authorization: `Bearer ${authSession.authToken}`,
+          Authorization: `Bearer ${authToken}`,
         },
       });
       if (Array.isArray(data.companies)) {
@@ -280,18 +305,24 @@ export default function App() {
     } catch {
       // ignore
     }
-  }, [isAuthenticated, authSession?.role, authSession?.authToken]);
+  }, [isAuthenticated, authRole, authToken]);
+
+  const syncCallsRef = useRef(syncCallsFromSupabase);
+  syncCallsRef.current = syncCallsFromSupabase;
+
+  const refreshQuotaRef = useRef(refreshAuthSessionQuota);
+  refreshQuotaRef.current = refreshAuthSessionQuota;
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    syncCallsFromSupabase();
+    syncCallsFromSupabase(true);
     refreshAuthSessionQuota();
-    if (authSession?.role === 'admin') {
+    if (authRole === 'admin') {
       syncTenantCompanies();
     }
   }, [
     isAuthenticated,
-    authSession?.role,
+    authRole,
     syncCallsFromSupabase,
     refreshAuthSessionQuota,
     syncTenantCompanies,
@@ -299,20 +330,32 @@ export default function App() {
 
   useEffect(() => {
     if (!isAuthenticated || activeScreen !== 'dashboard') return;
-    const interval = window.setInterval(() => {
-      syncCallsFromSupabase();
-      refreshAuthSessionQuota();
-    }, 20000);
-    const onFocus = () => {
-      syncCallsFromSupabase();
-      refreshAuthSessionQuota();
+
+    const runSilentRefresh = () => {
+      syncCallsRef.current(true);
+      refreshQuotaRef.current();
     };
-    window.addEventListener('focus', onFocus);
+
+    const interval = window.setInterval(runSilentRefresh, 15000);
+    window.addEventListener('focus', runSilentRefresh);
+
+    const realtimeChannel = supabase
+      .channel('calls-live-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'calls' },
+        () => {
+          runSilentRefresh();
+        }
+      )
+      .subscribe();
+
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('focus', runSilentRefresh);
+      supabase.removeChannel(realtimeChannel);
     };
-  }, [isAuthenticated, activeScreen, syncCallsFromSupabase, refreshAuthSessionQuota]);
+  }, [isAuthenticated, activeScreen, authRole, authCompanyName]);
 
   useEffect(() => {
     try {
@@ -1625,17 +1668,21 @@ export default function App() {
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
                   <span>{td.autosaveNote}</span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                    <span>{td.liveStatus}</span>
+                  </span>
                   <button
                     type="button"
-                    onClick={syncCallsFromSupabase}
-                    disabled={isSyncingCalls}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/20 hover:text-white disabled:opacity-60 cursor-pointer"
+                    onClick={() => syncCallsFromSupabase(false)}
+                    disabled={isManualSyncing}
+                    className="inline-flex min-w-[195px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/20 hover:text-white disabled:opacity-60 cursor-pointer"
                   >
                     <RefreshCw
-                      className={`h-3 w-3 text-indigo-400 ${isSyncingCalls ? 'animate-spin' : ''}`}
+                      className={`h-3 w-3 shrink-0 text-indigo-400 ${isManualSyncing ? 'animate-spin' : ''}`}
                       aria-hidden="true"
                     />
-                    <span>{isSyncingCalls ? td.syncingCalls : td.syncCallsBtn}</span>
+                    <span>{isManualSyncing ? td.syncingCalls : td.syncCallsBtn}</span>
                   </button>
                 </div>
               </div>
