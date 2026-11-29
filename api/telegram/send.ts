@@ -64,8 +64,8 @@ export default async function handler(
 
   try {
     const body = await readJsonBody(req);
-    const botToken = String(body.botToken || '').trim();
-    const chatId = String(body.chatId || '').trim();
+    const botToken = String(body.botToken || process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    const chatId = String(body.chatId || process.env.TELEGRAM_CHAT_ID || '').trim();
     const text = String(body.text || '').trim();
 
     if (!botToken || !chatId) {
