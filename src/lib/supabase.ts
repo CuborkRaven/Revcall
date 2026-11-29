@@ -144,15 +144,24 @@ export function mapCallRowToAuditRecord(
   };
 }
 
-export async function fetchCallsFromSupabase(): Promise<{
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+export async function fetchCallsFromSupabase(companyNameFilter?: string): Promise<{
   rows: SupabaseCallRow[];
   error: string | null;
 }> {
-  const ordered = await supabase
-    .from('calls')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(500);
+  const cleanCompany = (companyNameFilter || '').trim();
+  const buildOrderedQuery = () => {
+    let query = supabase.from('calls').select('*');
+    if (cleanCompany) {
+      query = query.ilike('company_name', escapeLikePattern(cleanCompany));
+    }
+    return query.order('created_at', { ascending: false }).limit(500);
+  };
+
+  const ordered = await buildOrderedQuery();
 
   if (!ordered.error) {
     return {
@@ -166,7 +175,11 @@ export async function fetchCallsFromSupabase(): Promise<{
     ordered.error.message?.toLowerCase().includes('created_at') ||
     ordered.error.code === '42703'
   ) {
-    const plain = await supabase.from('calls').select('*').limit(500);
+    let plainQuery = supabase.from('calls').select('*');
+    if (cleanCompany) {
+      plainQuery = plainQuery.ilike('company_name', escapeLikePattern(cleanCompany));
+    }
+    const plain = await plainQuery.limit(500);
     if (!plain.error) {
       const rows = ((plain.data as SupabaseCallRow[]) || []).slice().reverse();
       return { rows, error: null };

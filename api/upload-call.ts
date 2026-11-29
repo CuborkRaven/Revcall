@@ -97,16 +97,236 @@ function constantTimeEquals(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-function verifyUploadApiKey(candidate: string): boolean {
+function verifyMasterAdminApiKey(candidate: string): boolean {
   const trimmed = candidate.trim();
   if (!trimmed) return false;
   const candidates = [
     (process.env.UPLOAD_API_KEY || '').trim(),
     (process.env.NEXT_PUBLIC_APP_PASSWORD || '').trim(),
+    (process.env.ADMIN_PASSWORD || '').trim(),
     SHIFT_ACCESS_KEY,
   ].filter(Boolean);
 
   return candidates.some((expected) => constantTimeEquals(trimmed, expected));
+}
+
+function getSessionSecret(): string {
+  return (
+    process.env.SESSION_SECRET ||
+    process.env.UPLOAD_API_KEY ||
+    process.env.NEXT_PUBLIC_APP_PASSWORD ||
+    process.env.GEMINI_API_KEY ||
+    `revcall-session-${SHIFT_ACCESS_KEY}`
+  ).trim();
+}
+
+function verifySessionToken(
+  token: string
+): { role: 'admin' | 'company'; companyName: string } | null {
+  const parts = token.trim().split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(encoded)
+    .digest('base64url');
+  if (!constantTimeEquals(sig, expectedSig)) return null;
+
+  try {
+    const decoded = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+      role?: string;
+      companyName?: string;
+      exp?: number;
+    };
+    if (!decoded || typeof decoded.exp !== 'number' || decoded.exp < Date.now()) {
+      return null;
+    }
+    if (decoded.role !== 'admin' && decoded.role !== 'company') return null;
+    if (!decoded.companyName || typeof decoded.companyName !== 'string') return null;
+    return {
+      role: decoded.role,
+      companyName: decoded.companyName,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+interface CompanyDbRow {
+  id: string | number;
+  company_name: string;
+  api_key: string;
+  telegram_chat_id: string | null;
+  calls_limit: number;
+  calls_used: number;
+  is_active: boolean;
+}
+
+type TenantAuthResult =
+  | {
+      ok: true;
+      company: CompanyDbRow | null;
+      isAdminMaster: boolean;
+    }
+  | {
+      ok: false;
+      statusCode: 401 | 402;
+      error: string;
+    };
+
+const COMPANY_SELECT_COLS =
+  'id, company_name, api_key, telegram_chat_id, calls_limit, calls_used, is_active';
+
+async function resolveTenantAccess(
+  providedApiKey: string,
+  bearerToken: string,
+  requestedCompanyName: string
+): Promise<TenantAuthResult> {
+  const cleanKey = providedApiKey.trim();
+  const cleanBearer = bearerToken.trim();
+  const session = cleanBearer ? verifySessionToken(cleanBearer) : null;
+
+  // 1. Direct API key lookup in Supabase `companies` table
+  if (cleanKey && cleanKey !== cleanBearer) {
+    const { data, error } = await supabase
+      .from('companies')
+      .select(COMPANY_SELECT_COLS)
+      .eq('api_key', cleanKey)
+      .limit(1);
+
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const matched = data[0] as CompanyDbRow;
+      if (matched.is_active !== true) {
+        return {
+          ok: false,
+          statusCode: 401,
+          error: 'Неверный API-ключ или аккаунт отключен',
+        };
+      }
+      if (Number(matched.calls_used || 0) >= Number(matched.calls_limit || 0)) {
+        return {
+          ok: false,
+          statusCode: 402,
+          error: 'Лимит звонков по тарифу исчерпан. Продлите подписку.',
+        };
+      }
+      return { ok: true, company: matched, isAdminMaster: false };
+    }
+  } else if (cleanKey) {
+    const { data, error } = await supabase
+      .from('companies')
+      .select(COMPANY_SELECT_COLS)
+      .eq('api_key', cleanKey)
+      .limit(1);
+
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const matched = data[0] as CompanyDbRow;
+      if (matched.is_active !== true) {
+        return {
+          ok: false,
+          statusCode: 401,
+          error: 'Неверный API-ключ или аккаунт отключен',
+        };
+      }
+      if (Number(matched.calls_used || 0) >= Number(matched.calls_limit || 0)) {
+        return {
+          ok: false,
+          statusCode: 402,
+          error: 'Лимит звонков по тарифу исчерпан. Продлите подписку.',
+        };
+      }
+      return { ok: true, company: matched, isAdminMaster: false };
+    }
+  }
+
+  // 2. Company HMAC session token fallback (web dashboard)
+  if (session?.role === 'company') {
+    const { data, error } = await supabase
+      .from('companies')
+      .select(COMPANY_SELECT_COLS)
+      .ilike('company_name', escapeLikePattern(session.companyName))
+      .limit(10);
+
+    const matched =
+      !error && Array.isArray(data)
+        ? (data as CompanyDbRow[]).find(
+            (r) =>
+              r.company_name.trim().toLowerCase() ===
+              session.companyName.trim().toLowerCase()
+          )
+        : undefined;
+
+    if (!matched || matched.is_active !== true) {
+      return {
+        ok: false,
+        statusCode: 401,
+        error: 'Неверный API-ключ или аккаунт отключен',
+      };
+    }
+    if (Number(matched.calls_used || 0) >= Number(matched.calls_limit || 0)) {
+      return {
+        ok: false,
+        statusCode: 402,
+        error: 'Лимит звонков по тарифу исчерпан. Продлите подписку.',
+      };
+    }
+    return { ok: true, company: matched, isAdminMaster: false };
+  }
+
+  // 3. Master Admin authorization (either admin HMAC token or master admin key)
+  const isAdminMaster =
+    session?.role === 'admin' || verifyMasterAdminApiKey(cleanKey);
+
+  if (!isAdminMaster) {
+    return {
+      ok: false,
+      statusCode: 401,
+      error: 'Неверный API-ключ или аккаунт отключен',
+    };
+  }
+
+  if (requestedCompanyName.trim()) {
+    const { data, error } = await supabase
+      .from('companies')
+      .select(COMPANY_SELECT_COLS)
+      .ilike('company_name', escapeLikePattern(requestedCompanyName.trim()))
+      .limit(10);
+
+    const matched =
+      !error && Array.isArray(data)
+        ? (data as CompanyDbRow[]).find(
+            (r) =>
+              r.company_name.trim().toLowerCase() ===
+              requestedCompanyName.trim().toLowerCase()
+          )
+        : undefined;
+
+    if (matched) {
+      if (matched.is_active !== true) {
+        return {
+          ok: false,
+          statusCode: 401,
+          error: 'Неверный API-ключ или аккаунт отключен',
+        };
+      }
+      if (Number(matched.calls_used || 0) >= Number(matched.calls_limit || 0)) {
+        return {
+          ok: false,
+          statusCode: 402,
+          error: 'Лимит звонков по тарифу исчерпан. Продлите подписку.',
+        };
+      }
+      return { ok: true, company: matched, isAdminMaster: true };
+    }
+  }
+
+  return { ok: true, company: null, isAdminMaster: true };
 }
 
 function resolveCurrency(raw: unknown): CurrencyCode {
@@ -292,8 +512,9 @@ export default async function handler(
     let avgCheckRaw: unknown;
     let customSystemPrompt = '';
     let checklistRules: ChecklistRuleInput[] = [];
+    const adminEnvChatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
     let botToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
-    let chatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
+    let requestChatId = '';
     let uploadedAudio: FormidableFile | null = null;
 
     if (contentType.includes('multipart/form-data')) {
@@ -314,7 +535,7 @@ export default async function handler(
       customSystemPrompt = getFieldString(fields, 'customSystemPrompt');
       checklistRules = parseChecklistRules(getFieldString(fields, 'checklistRules'));
       botToken = getFieldString(fields, 'telegram_bot_token') || botToken;
-      chatId = getFieldString(fields, 'telegram_chat_id') || chatId;
+      requestChatId = getFieldString(fields, 'telegram_chat_id');
     } else if (contentType.includes('application/json') || !contentType) {
       let jsonBody: Record<string, unknown>;
       try {
@@ -338,12 +559,13 @@ export default async function handler(
       customSystemPrompt = String(jsonBody.customSystemPrompt || '').trim();
       checklistRules = parseChecklistRules(jsonBody.checklistRules);
       botToken = String(jsonBody.telegram_bot_token || '').trim() || botToken;
-      chatId = String(jsonBody.telegram_chat_id || '').trim() || chatId;
+      requestChatId = String(jsonBody.telegram_chat_id || '').trim();
     } else {
-      if (!verifyUploadApiKey(headerOrQueryKey)) {
-        sendJson(res, 401, {
+      const quickCheck = await resolveTenantAccess(headerOrQueryKey, bearerToken, '');
+      if (!quickCheck.ok) {
+        sendJson(res, quickCheck.statusCode, {
           success: false,
-          error: 'Unauthorized: invalid or missing api_key.',
+          error: quickCheck.error,
         });
         return;
       }
@@ -355,12 +577,20 @@ export default async function handler(
       return;
     }
 
-    if (!verifyUploadApiKey(providedApiKey)) {
-      sendJson(res, 401, {
+    const tenantAuth = await resolveTenantAccess(providedApiKey, bearerToken, companyName);
+    if (!tenantAuth.ok) {
+      sendJson(res, tenantAuth.statusCode, {
         success: false,
-        error: 'Unauthorized: invalid or missing api_key.',
+        error: tenantAuth.error,
       });
       return;
+    }
+
+    const matchedCompany = tenantAuth.company;
+    if (matchedCompany && !companyName) {
+      companyName = matchedCompany.company_name;
+    } else if (matchedCompany) {
+      companyName = matchedCompany.company_name;
     }
 
     if (!process.env.GEMINI_API_KEY) {
@@ -734,8 +964,16 @@ Audit Context:
 
     let telegramSent = false;
     const shouldAlertTelegram = (isTargetLead && !isBooked) || score < 6;
+    const companyChatId = String(matchedCompany?.telegram_chat_id || '').trim();
+    const targetChatIds = Array.from(
+      new Set(
+        [companyChatId, requestChatId, adminEnvChatId]
+          .map((id) => id.trim())
+          .filter(Boolean)
+      )
+    );
 
-    if (shouldAlertTelegram && botToken && chatId) {
+    if (shouldAlertTelegram && botToken && targetChatIds.length > 0) {
       const mistakesBlock =
         mistakes.length > 0 ? `\nОшибки: ${mistakes.slice(0, 3).join('; ')}` : '';
       const alertText =
@@ -756,21 +994,24 @@ Audit Context:
               !isBooked ? 'Тревога: упущен клиент' : 'Тревога: низкая оценка обращения'
             }\nТелефон: ${resolvedPhone || 'Не указан'}\nОценка: ${score}/10 | Потери: ${lostRevenue} ${currencySymbol}\nРезюме: ${summary}${mistakesBlock}`);
 
-      try {
-        const tgUrl = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
-        const tgRes = await fetch(tgUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: alertText,
-          }),
-        });
-        const tgData = (await tgRes.json()) as { ok?: boolean };
-        telegramSent = Boolean(tgRes.ok && tgData.ok);
-      } catch (tgErr) {
-        console.error('Telegram delivery error in api/upload-call:', tgErr);
-        telegramSent = false;
+      const tgUrl = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
+      for (const targetChatId of targetChatIds) {
+        try {
+          const tgRes = await fetch(tgUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: targetChatId,
+              text: alertText,
+            }),
+          });
+          const tgData = (await tgRes.json()) as { ok?: boolean };
+          if (tgRes.ok && tgData.ok) {
+            telegramSent = true;
+          }
+        } catch (tgErr) {
+          console.error(`Telegram delivery error (${targetChatId}) in api/upload-call:`, tgErr);
+        }
       }
     }
 
@@ -804,11 +1045,31 @@ Audit Context:
       }
     }
 
+    let updatedQuota: { company_name: string; calls_used: number; calls_limit: number } | undefined;
+    if (matchedCompany) {
+      const nextCallsUsed = Number(matchedCompany.calls_used || 0) + 1;
+      const { error: quotaErr } = await supabase
+        .from('companies')
+        .update({ calls_used: nextCallsUsed })
+        .eq('id', matchedCompany.id);
+
+      if (quotaErr) {
+        console.error('Failed to increment calls_used:', quotaErr);
+      } else {
+        updatedQuota = {
+          company_name: matchedCompany.company_name,
+          calls_used: nextCallsUsed,
+          calls_limit: Number(matchedCompany.calls_limit) || 0,
+        };
+      }
+    }
+
     sendJson(res, 200, {
       success: true,
       data: insertedRow || callRecord,
       telegramSent,
       transcript: finalTranscript,
+      companyQuota: updatedQuota,
       audit: {
         clientName: String(parsed.clientName || '').trim(),
         channel: hasAudio ? 'Звонок' : parsed.channel === 'Звонок' ? 'Звонок' : 'Переписка',

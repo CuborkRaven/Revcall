@@ -16,6 +16,8 @@ import {
   Lock,
   LogIn,
   Shield,
+  ShieldCheck,
+  Filter,
 } from 'lucide-react';
 import {
   fetchCallsFromSupabase,
@@ -39,6 +41,7 @@ import { TelegramSettingsView } from './components/TelegramSettingsView';
 import { ShiftControlView } from './components/ShiftControlView';
 import { DailySummaryModal } from './components/DailySummaryModal';
 import { CompanyProfileModal } from './components/CompanyProfileModal';
+import { CompaniesAdminView } from './components/CompaniesAdminView';
 import { exportAuditReportPdf } from './utils/exportPdf';
 import {
   TRANSLATIONS,
@@ -58,6 +61,7 @@ import type {
   AuthSession,
   ChecklistRule,
   CompanyProfile,
+  CompanyTenantRecord,
   CurrencyCode,
   DailySummaryReport,
   ReportLanguage,
@@ -115,6 +119,11 @@ function loadSavedAuthSession(): AuthSession | null {
         isAuthenticated: true,
         companyName: role === 'admin' ? 'admin' : cleanName,
         role,
+        apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : undefined,
+        callsLimit: typeof parsed.callsLimit === 'number' ? parsed.callsLimit : undefined,
+        callsUsed: typeof parsed.callsUsed === 'number' ? parsed.callsUsed : undefined,
+        telegramChatId: typeof parsed.telegramChatId === 'string' ? parsed.telegramChatId : undefined,
+        authToken: typeof parsed.authToken === 'string' ? parsed.authToken : undefined,
       };
     }
   } catch {
@@ -194,6 +203,8 @@ export default function App() {
   const [isSyncingCalls, setIsSyncingCalls] = useState<boolean>(false);
   const [supabaseError, setSupabaseError] = useState<string | null>(null);
   const [sessionRichRecords, setSessionRichRecords] = useState<Record<string, AuditRecord>>({});
+  const [adminCompanyFilter, setAdminCompanyFilter] = useState<string>('all');
+  const [tenantCompanies, setTenantCompanies] = useState<CompanyTenantRecord[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -202,10 +213,47 @@ export default function App() {
   const tf = TRANSLATIONS[language].footer;
   const ta = TRANSLATIONS[language].auth;
 
+  const refreshAuthSessionQuota = useCallback(async () => {
+    if (!authSession?.isAuthenticated || !authSession.authToken) return;
+    try {
+      const { data } = await safeFetchJson<{
+        success?: boolean;
+        session?: Partial<AuthSession>;
+      }>('/api/auth/login', {
+        headers: {
+          Authorization: `Bearer ${authSession.authToken}`,
+        },
+      });
+      if (data.success && data.session) {
+        setAuthSession((prev) => {
+          if (!prev) return prev;
+          const next: AuthSession = {
+            ...prev,
+            companyName: data.session?.companyName || prev.companyName,
+            apiKey: data.session?.apiKey ?? prev.apiKey,
+            callsLimit: data.session?.callsLimit ?? prev.callsLimit,
+            callsUsed: data.session?.callsUsed ?? prev.callsUsed,
+            telegramChatId: data.session?.telegramChatId ?? prev.telegramChatId,
+          };
+          try {
+            localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      }
+    } catch {
+      // ignore transient refresh failure
+    }
+  }, [authSession?.isAuthenticated, authSession?.authToken]);
+
   const syncCallsFromSupabase = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !authSession) return;
     setIsSyncingCalls(true);
-    const { rows, error } = await fetchCallsFromSupabase();
+    const companyFilter =
+      authSession.role === 'company' ? authSession.companyName : undefined;
+    const { rows, error } = await fetchCallsFromSupabase(companyFilter);
     if (error) {
       setSupabaseError(error);
     } else {
@@ -213,27 +261,58 @@ export default function App() {
       setCloudRows(rows);
     }
     setIsSyncingCalls(false);
-  }, [isAuthenticated]);
+  }, [isAuthenticated, authSession]);
+
+  const syncTenantCompanies = useCallback(async () => {
+    if (!isAuthenticated || authSession?.role !== 'admin' || !authSession.authToken) return;
+    try {
+      const { data } = await safeFetchJson<{
+        success?: boolean;
+        companies?: CompanyTenantRecord[];
+      }>('/api/companies', {
+        headers: {
+          Authorization: `Bearer ${authSession.authToken}`,
+        },
+      });
+      if (Array.isArray(data.companies)) {
+        setTenantCompanies(data.companies);
+      }
+    } catch {
+      // ignore
+    }
+  }, [isAuthenticated, authSession?.role, authSession?.authToken]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
     syncCallsFromSupabase();
-  }, [isAuthenticated, syncCallsFromSupabase]);
+    refreshAuthSessionQuota();
+    if (authSession?.role === 'admin') {
+      syncTenantCompanies();
+    }
+  }, [
+    isAuthenticated,
+    authSession?.role,
+    syncCallsFromSupabase,
+    refreshAuthSessionQuota,
+    syncTenantCompanies,
+  ]);
 
   useEffect(() => {
     if (!isAuthenticated || activeScreen !== 'dashboard') return;
     const interval = window.setInterval(() => {
       syncCallsFromSupabase();
+      refreshAuthSessionQuota();
     }, 20000);
     const onFocus = () => {
       syncCallsFromSupabase();
+      refreshAuthSessionQuota();
     };
     window.addEventListener('focus', onFocus);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener('focus', onFocus);
     };
-  }, [isAuthenticated, activeScreen, syncCallsFromSupabase]);
+  }, [isAuthenticated, activeScreen, syncCallsFromSupabase, refreshAuthSessionQuota]);
 
   useEffect(() => {
     try {
@@ -299,11 +378,33 @@ export default function App() {
     syncTelegramRuntimeConfig(activeCompany);
   }, [isAuthenticated, activeCompany, syncTelegramRuntimeConfig]);
 
+  const adminCompanyFilterOptions = useMemo<string[]>(() => {
+    const names = new Set<string>();
+    for (const c of tenantCompanies) {
+      const n = (c.company_name || '').trim();
+      if (n) names.add(n);
+    }
+    for (const r of cloudRows) {
+      const n = (r.company_name || '').trim();
+      if (n) names.add(n);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [tenantCompanies, cloudRows]);
+
   const activeRecords = useMemo<AuditRecord[]>(() => {
     if (!isAuthenticated || !authSession) return [];
 
     if (authSession.role === 'admin') {
-      return cloudRows.map((row, idx) => {
+      const filteredRows =
+        adminCompanyFilter === 'all'
+          ? cloudRows
+          : cloudRows.filter(
+              (row) =>
+                (row.company_name || '').trim().toLowerCase() ===
+                adminCompanyFilter.trim().toLowerCase()
+            );
+
+      return filteredRows.map((row, idx) => {
         const mapped = mapCallRowToAuditRecord(row, idx);
         const rich = sessionRichRecords[mapped.id];
         return rich ? { ...mapped, ...rich, id: mapped.id } : mapped;
@@ -320,7 +421,7 @@ export default function App() {
       const rich = sessionRichRecords[mapped.id];
       return rich ? { ...mapped, ...rich, id: mapped.id } : mapped;
     });
-  }, [isAuthenticated, authSession, cloudRows, sessionRichRecords]);
+  }, [isAuthenticated, authSession, cloudRows, sessionRichRecords, adminCompanyFilter]);
 
   const handleAuthSuccess = (session: AuthSession) => {
     try {
@@ -357,6 +458,7 @@ export default function App() {
       }
     }
 
+    setAdminCompanyFilter('all');
     setAuthSession(session);
     setIsAuthModalOpen(false);
     setActiveScreen('dashboard');
@@ -373,6 +475,8 @@ export default function App() {
     }
     setAuthSession(null);
     setCloudRows([]);
+    setTenantCompanies([]);
+    setAdminCompanyFilter('all');
     setSessionRichRecords({});
     setSelectedRecordId(null);
     setSupabaseError(null);
@@ -462,10 +566,11 @@ export default function App() {
     const resolvedCompanyName =
       authSession?.isAuthenticated && authSession.role === 'company'
         ? authSession.companyName
+        : authSession?.role === 'admin' && adminCompanyFilter !== 'all'
+        ? adminCompanyFilter
         : params.companySnapshot.name;
-    const apiAccessKey =
-      (import.meta.env.NEXT_PUBLIC_APP_PASSWORD || '').trim() ||
-      ['Eb8cc', '815'].join('.');
+    const apiAccessKey = authSession?.apiKey?.trim() || '';
+    const bearerAuthToken = authSession?.authToken?.trim() || apiAccessKey;
 
     const tgBotToken = params.companySnapshot.telegramConfig.botToken.trim();
     const tgChatId = params.companySnapshot.telegramConfig.chatId.trim();
@@ -475,6 +580,11 @@ export default function App() {
       data?: SupabaseCallRow;
       telegramSent?: boolean;
       transcript?: string;
+      companyQuota?: {
+        company_name: string;
+        calls_used: number;
+        calls_limit: number;
+      };
       audit?: {
         clientName?: string;
         channel?: string;
@@ -499,7 +609,9 @@ export default function App() {
       const formData = new FormData();
       formData.append('audio', params.audioFile);
       formData.append('company_name', resolvedCompanyName);
-      formData.append('api_key', apiAccessKey);
+      if (apiAccessKey) {
+        formData.append('api_key', apiAccessKey);
+      }
       formData.append('avgCheck', String(params.avgCheck));
       formData.append('currency', params.currency);
       formData.append('language', language);
@@ -516,9 +628,9 @@ export default function App() {
 
       const res = await safeFetchJson<typeof data>('/api/upload-call', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiAccessKey}`,
-        },
+        headers: bearerAuthToken
+          ? { Authorization: `Bearer ${bearerAuthToken}` }
+          : undefined,
         body: formData,
       });
       data = res.data;
@@ -527,11 +639,11 @@ export default function App() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiAccessKey}`,
+          ...(bearerAuthToken ? { Authorization: `Bearer ${bearerAuthToken}` } : {}),
         },
         body: JSON.stringify({
           company_name: resolvedCompanyName,
-          api_key: apiAccessKey,
+          ...(apiAccessKey ? { api_key: apiAccessKey } : {}),
           transcriptText: params.transcriptText,
           avgCheck: params.avgCheck,
           currency: params.currency,
@@ -544,6 +656,25 @@ export default function App() {
         }),
       });
       data = res.data;
+    }
+
+    if (data.companyQuota && authSession?.role === 'company') {
+      setAuthSession((prev) => {
+        if (!prev) return prev;
+        const next: AuthSession = {
+          ...prev,
+          callsUsed: data.companyQuota!.calls_used,
+          callsLimit: data.companyQuota!.calls_limit,
+        };
+        try {
+          localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    } else if (data.companyQuota && authSession?.role === 'admin') {
+      syncTenantCompanies();
     }
 
     const audited = data.audit || {};
@@ -1255,55 +1386,117 @@ export default function App() {
                   </p>
                 </div>
 
-                {/* Company Switcher (Admin only) or Active Company Pill & Export / Summary Controls */}
+                {/* Company Switcher / Filter (Admin only) or Quota Bar (Company) */}
                 <div className="flex flex-wrap items-center gap-2.5">
                   {authSession?.role === 'admin' ? (
-                    <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 backdrop-blur-xl">
-                      <Shield className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
-                      <label htmlFor="company-profile-select" className="sr-only">
-                        Company profile
-                      </label>
-                      <select
-                        id="company-profile-select"
-                        value={activeCompany.id}
-                        onChange={(e) => {
-                          setActiveCompanyId(e.target.value);
-                          setSelectedRecordId(null);
-                        }}
-                        className="bg-transparent pr-2 text-xs font-medium text-zinc-100 focus:outline-none cursor-pointer"
-                      >
-                        {profiles.map((p) => (
-                          <option key={p.id} value={p.id} className="bg-zinc-900 text-zinc-100">
-                            {localizeCompanyName(p, language)} ({p.currency})
+                    <>
+                      <div className="flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 backdrop-blur-xl">
+                        <Filter className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                        <label htmlFor="admin-company-filter" className="text-[11px] font-medium text-zinc-300">
+                          {td.filterCompanyLabel}
+                        </label>
+                        <select
+                          id="admin-company-filter"
+                          value={adminCompanyFilter}
+                          onChange={(e) => {
+                            setAdminCompanyFilter(e.target.value);
+                            setSelectedRecordId(null);
+                          }}
+                          className="bg-transparent pr-1 text-xs font-semibold text-zinc-100 focus:outline-none cursor-pointer"
+                        >
+                          <option value="all" className="bg-zinc-900 text-zinc-100">
+                            {td.filterAllCompanies}
                           </option>
-                        ))}
-                      </select>
+                          {adminCompanyFilterOptions.map((coName) => (
+                            <option key={coName} value={coName} className="bg-zinc-900 text-zinc-100">
+                              {coName}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setIsCompanyModalOpen(true)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-indigo-300 transition-colors hover:bg-white/[0.1] cursor-pointer"
-                      >
-                        <Plus className="h-3 w-3" />
-                        <span>{td.newProfileBtn}</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 backdrop-blur-xl">
+                        <Shield className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                        <label htmlFor="company-profile-select" className="sr-only">
+                          Company profile
+                        </label>
+                        <select
+                          id="company-profile-select"
+                          value={activeCompany.id}
+                          onChange={(e) => {
+                            setActiveCompanyId(e.target.value);
+                            setSelectedRecordId(null);
+                          }}
+                          className="bg-transparent pr-2 text-xs font-medium text-zinc-100 focus:outline-none cursor-pointer"
+                        >
+                          {profiles.map((p) => (
+                            <option key={p.id} value={p.id} className="bg-zinc-900 text-zinc-100">
+                              {localizeCompanyName(p, language)} ({p.currency})
+                            </option>
+                          ))}
+                        </select>
 
-                      {profiles.length > 1 && (
                         <button
                           type="button"
-                          onClick={handleDeleteCurrentCompany}
-                          title={td.deleteProfileTitle}
-                          aria-label={td.deleteProfileTitle}
-                          className="rounded-lg p-1 text-zinc-500 transition-colors hover:text-rose-400 cursor-pointer"
+                          onClick={() => setIsCompanyModalOpen(true)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-indigo-300 transition-colors hover:bg-white/[0.1] cursor-pointer"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Plus className="h-3 w-3" />
+                          <span>{td.newProfileBtn}</span>
                         </button>
-                      )}
-                    </div>
+
+                        {profiles.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={handleDeleteCurrentCompany}
+                            title={td.deleteProfileTitle}
+                            aria-label={td.deleteProfileTitle}
+                            className="rounded-lg p-1 text-zinc-500 transition-colors hover:text-rose-400 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </>
                   ) : (
-                    <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs font-medium text-zinc-200 backdrop-blur-xl">
-                      <Building2 className="h-4 w-4 text-indigo-400 shrink-0" aria-hidden="true" />
-                      <span>{authSession?.companyName}</span>
+                    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs font-medium text-zinc-200 backdrop-blur-xl">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="h-4 w-4 text-indigo-400 shrink-0" aria-hidden="true" />
+                        <span>{authSession?.companyName}</span>
+                      </div>
+
+                      {typeof authSession?.callsLimit === 'number' && (
+                        <div className="flex items-center gap-2 border-l border-white/10 pl-3">
+                          {(() => {
+                            const used = Number(authSession.callsUsed || 0);
+                            const limit = Math.max(0, Number(authSession.callsLimit || 0));
+                            const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 100;
+                            const barColor =
+                              pct >= 100
+                                ? 'bg-rose-500'
+                                : pct >= 80
+                                ? 'bg-amber-400'
+                                : 'bg-emerald-400';
+                            return (
+                              <>
+                                <div className="h-2 w-24 overflow-hidden rounded-full bg-white/10">
+                                  <div
+                                    className={`h-full transition-all ${barColor}`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <span
+                                  className={`font-mono-tabular text-[11px] ${
+                                    pct >= 100 ? 'text-rose-300 font-semibold' : 'text-zinc-300'
+                                  }`}
+                                >
+                                  {td.quotaUsageLabel(used, limit)}
+                                </span>
+                              </>
+                            );
+                          })()}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1411,6 +1604,23 @@ export default function App() {
                     <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{td.tabSettings}</span>
                   </button>
+
+                  {authSession?.role === 'admin' && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'companies'}
+                      onClick={() => setActiveTab('companies')}
+                      className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                        activeTab === 'companies'
+                          ? 'bg-emerald-500 text-white shadow-[0_0_16px_rgba(16,185,129,0.3)]'
+                          : 'text-emerald-300/80 hover:text-emerald-200'
+                      }`}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{td.tabCompanies}</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
@@ -1536,9 +1746,10 @@ export default function App() {
 
             {activeTab === 'settings' && (
               <TelegramSettingsView
-                companyName={localizedActiveCompanyName}
+                companyName={effectiveCompanyName}
                 language={language}
                 reportLanguage={activeCompany.reportLanguage || 'auto'}
+                companyApiKey={authSession?.apiKey}
                 onChangeReportLanguage={(nextReportLang: ReportLanguage) =>
                   updateActiveCompany((company) => ({
                     ...company,
@@ -1557,6 +1768,14 @@ export default function App() {
                   }));
                   syncTelegramRuntimeConfig(updated);
                 }}
+              />
+            )}
+
+            {activeTab === 'companies' && authSession?.role === 'admin' && (
+              <CompaniesAdminView
+                language={language}
+                authToken={authSession.authToken}
+                onCompaniesUpdated={(updatedList) => setTenantCompanies(updatedList)}
               />
             )}
           </div>

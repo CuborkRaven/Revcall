@@ -8,12 +8,28 @@ export type AuditFilter = 'all' | 'lost' | 'low_score';
 
 export type AppScreen = 'landing' | 'dashboard';
 
-export type WorkspaceTab = 'dashboard' | 'shift' | 'checklist' | 'settings';
+export type WorkspaceTab = 'dashboard' | 'shift' | 'checklist' | 'settings' | 'companies';
 
 export interface AuthSession {
   isAuthenticated: boolean;
   companyName: string;
   role: 'admin' | 'company';
+  apiKey?: string;
+  callsLimit?: number;
+  callsUsed?: number;
+  telegramChatId?: string;
+  authToken?: string;
+}
+
+export interface CompanyTenantRecord {
+  id: string | number;
+  created_at?: string;
+  company_name: string;
+  api_key: string;
+  telegram_chat_id: string;
+  calls_limit: number;
+  calls_used: number;
+  is_active: boolean;
 }
 
 export interface DialogueTurn {

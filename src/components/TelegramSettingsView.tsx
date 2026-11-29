@@ -23,6 +23,7 @@ interface TelegramSettingsViewProps {
   onChangeReportLanguage: (lang: ReportLanguage) => void;
   config: TelegramConfig;
   onSaveConfig: (nextConfig: TelegramConfig) => void;
+  companyApiKey?: string;
 }
 
 export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
@@ -32,6 +33,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
   onChangeReportLanguage,
   config,
   onSaveConfig,
+  companyApiKey,
 }) => {
   const t = TRANSLATIONS[language].tgSettings;
 
@@ -40,6 +42,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
   const [showToken, setShowToken] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
+  const [copiedApiKey, setCopiedApiKey] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<{
     type: 'success' | 'error';
@@ -364,6 +367,52 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
               )}
             </button>
           </div>
+          {companyApiKey && (
+            <div className="pt-2 space-y-2">
+              <label
+                htmlFor="android-company-api-key"
+                className="block text-xs font-medium text-zinc-300"
+              >
+                API Key ({companyName})
+              </label>
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                <input
+                  id="android-company-api-key"
+                  type="text"
+                  readOnly
+                  value={companyApiKey}
+                  onClick={(e) => (e.target as HTMLInputElement).select()}
+                  className="font-mono-tabular w-full rounded-xl border border-white/15 bg-white/[0.03] px-3.5 py-2.5 text-xs sm:text-sm text-emerald-300 focus:border-indigo-500/70 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(companyApiKey);
+                      setCopiedApiKey(true);
+                      setTimeout(() => setCopiedApiKey(false), 2500);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-zinc-100 transition-colors hover:bg-white/[0.1] cursor-pointer"
+                >
+                  {copiedApiKey ? (
+                    <>
+                      <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                      <span>{TRANSLATIONS[language].drawer.copied}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                      <span>{TRANSLATIONS[language].drawer.copy}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+
           <p className="text-xs text-zinc-400 leading-relaxed">
             <span className="font-medium text-zinc-300">{t.androidFieldsLabel}</span>{' '}
             {t.androidFieldsNote}

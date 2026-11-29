@@ -5,12 +5,13 @@ import {
   Building2,
   Eye,
   EyeOff,
+  Loader2,
   Lock,
   LogIn,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n/translations';
+import { safeFetchJson } from '../lib/safeFetchJson';
 import type { AppLanguage, AuthSession } from '../types/audit';
 
 interface AuthLoginModalProps {
@@ -20,10 +21,19 @@ interface AuthLoginModalProps {
   onClose: () => void;
 }
 
-function getExpectedPassword(): string {
-  const envVal = (import.meta.env.NEXT_PUBLIC_APP_PASSWORD || '').trim();
-  if (envVal) return envVal;
-  return ['Eb8cc', '815'].join('.');
+interface LoginResponsePayload {
+  success?: boolean;
+  token?: string;
+  error?: string;
+  session?: {
+    isAuthenticated: boolean;
+    companyName: string;
+    role: 'admin' | 'company';
+    apiKey?: string;
+    callsLimit?: number;
+    callsUsed?: number;
+    telegramChatId?: string;
+  };
 }
 
 export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
@@ -37,6 +47,7 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
   const [loginInput, setLoginInput] = useState<string>('');
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState<number>(0);
 
@@ -45,6 +56,7 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
       setPasswordInput('');
       setErrorMessage(null);
       setShowPassword(false);
+      setIsSubmitting(false);
       return;
     }
 
@@ -59,25 +71,51 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanLogin = loginInput.trim();
-    const expectedPassword = getExpectedPassword();
-
-    if (cleanLogin.length < 2 || passwordInput !== expectedPassword) {
+    if (cleanLogin.length < 2 || !passwordInput) {
       setErrorMessage(t.invalidError);
       setShakeKey((k) => k + 1);
       return;
     }
 
-    const isAdmin = cleanLogin.toLowerCase() === 'admin';
+    setIsSubmitting(true);
     setErrorMessage(null);
-    setPasswordInput('');
-    onSuccess({
-      isAuthenticated: true,
-      companyName: isAdmin ? 'admin' : cleanLogin,
-      role: isAdmin ? 'admin' : 'company',
-    });
+
+    try {
+      const { data } = await safeFetchJson<LoginResponsePayload>('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          company_name: cleanLogin,
+          password: passwordInput,
+        }),
+      });
+
+      if (!data.success || !data.session?.isAuthenticated) {
+        setErrorMessage(data.error || t.invalidError);
+        setShakeKey((k) => k + 1);
+        return;
+      }
+
+      setPasswordInput('');
+      onSuccess({
+        isAuthenticated: true,
+        companyName: data.session.companyName,
+        role: data.session.role,
+        apiKey: data.session.apiKey,
+        callsLimit: data.session.callsLimit,
+        callsUsed: data.session.callsUsed,
+        telegramChatId: data.session.telegramChatId,
+        authToken: data.token,
+      });
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error && err.message ? err.message : t.invalidError);
+      setShakeKey((k) => k + 1);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -109,8 +147,12 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
         </button>
 
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-500/35 bg-indigo-500/15 text-indigo-300 shadow-[0_0_28px_rgba(99,102,241,0.3)]">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#091122] shadow-[0_0_28px_rgba(34,211,238,0.25)]">
+            <img
+              src="/logo.png"
+              alt="RevCall"
+              className="h-full w-full object-cover"
+            />
           </div>
           <h2
             id="auth-modal-title"
@@ -211,10 +253,20 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
             </button>
             <button
               type="submit"
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(99,102,241,0.38)] transition-all hover:bg-indigo-400 cursor-pointer"
+              disabled={isSubmitting}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(99,102,241,0.38)] transition-all hover:bg-indigo-400 disabled:opacity-60 cursor-pointer"
             >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>{t.submitBtn}</span>
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>{t.submittingBtn}</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  <span>{t.submitBtn}</span>
+                </>
+              )}
             </button>
           </div>
         </form>

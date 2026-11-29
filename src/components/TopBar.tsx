@@ -147,6 +147,17 @@ export const TopBar: React.FC<TopBarProps> = ({
                 >
                   {t.settings}
                 </button>
+                {authSession?.role === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('companies')}
+                    className={`whitespace-nowrap shrink-0 transition-colors hover:text-zinc-100 cursor-pointer ${
+                      activeTab === 'companies' ? 'text-emerald-300' : 'text-emerald-400/80'
+                    }`}
+                  >
+                    {t.companies}
+                  </button>
+                )}
               </>
             )}
           </nav>
