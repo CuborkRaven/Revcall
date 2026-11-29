@@ -49,20 +49,20 @@ export const CompanyProfileModal: React.FC<CompanyProfileModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="company-modal-title"
     >
       <div
-        className="glass-panel-elevated w-full max-w-md rounded-2xl"
+        className="glass-panel-elevated w-full max-w-md rounded-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <Building2 className="h-4 w-4 text-indigo-400" aria-hidden="true" />
-            <h3 id="company-modal-title" className="text-base font-semibold text-zinc-100">
+            <Building2 className="h-4 w-4 text-teal-400" aria-hidden="true" />
+            <h3 id="company-modal-title" className="text-base font-semibold text-white">
               {t.title}
             </h3>
           </div>
@@ -70,7 +70,7 @@ export const CompanyProfileModal: React.FC<CompanyProfileModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-xl p-1.5 text-zinc-400 hover:bg-white/[0.07] hover:text-zinc-100 cursor-pointer"
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -89,7 +89,7 @@ export const CompanyProfileModal: React.FC<CompanyProfileModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t.namePlaceholder}
-              className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500/70 focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-zinc-800 bg-[#0A0B0D] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
             />
           </div>
 
@@ -105,7 +105,7 @@ export const CompanyProfileModal: React.FC<CompanyProfileModalProps> = ({
                 step={500}
                 value={avgCheck}
                 onChange={(e) => setAvgCheck(Number(e.target.value))}
-                className="font-mono-tabular mt-1.5 w-full rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm text-zinc-100 focus:border-indigo-500/70 focus:outline-none"
+                className="font-mono-tabular mt-1.5 w-full rounded-lg border border-zinc-800 bg-[#0A0B0D] px-3.5 py-2.5 text-sm text-zinc-100 focus:border-teal-400/65 focus:outline-none"
               />
             </div>
 
@@ -117,7 +117,7 @@ export const CompanyProfileModal: React.FC<CompanyProfileModalProps> = ({
                 id="company-currency"
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2.5 text-xs font-semibold text-zinc-100 focus:border-indigo-500/70 focus:outline-none cursor-pointer"
+                className="mt-1.5 w-full rounded-lg border border-zinc-800 bg-[#0A0B0D] px-2.5 py-2.5 text-xs font-semibold text-zinc-100 focus:border-teal-400/65 focus:outline-none cursor-pointer"
               >
                 {CURRENCY_OPTIONS.map((opt) => (
                   <option key={opt.code} value={opt.code} className="bg-zinc-900 text-zinc-100">
@@ -132,14 +132,14 @@ export const CompanyProfileModal: React.FC<CompanyProfileModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-100 cursor-pointer"
+              className="rounded-lg px-4 py-2 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer"
             >
               {t.cancel}
             </button>
             <button
               type="submit"
               disabled={!name.trim()}
-              className="rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-400 disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-50 cursor-pointer"
             >
               {t.create}
             </button>

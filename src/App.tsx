@@ -1387,12 +1387,12 @@ export default function App() {
             }}
           />
         ) : !isAuthenticated ? (
-          /* Strict Auth Gate Lock Screen: Dashboard, Supabase data, Settings & API endpoints never mount while unauthenticated */
-          <section className="mx-auto my-12 max-w-lg glass-panel rounded-2xl p-8 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-500/35 bg-indigo-500/15 text-indigo-300 shadow-[0_0_28px_rgba(99,102,241,0.25)]">
+          /* Strict Auth Gate Lock Screen */
+          <section className="mx-auto my-12 max-w-lg glass-panel rounded-xl p-8 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-teal-400/35 bg-[#12161A] text-teal-400">
               <Lock className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h1 className="mt-4 text-xl font-bold tracking-tight text-zinc-100">
+            <h1 className="mt-4 text-xl font-bold tracking-tight text-white">
               {ta.lockedTitle}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-zinc-400">
@@ -1401,7 +1401,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsAuthModalOpen(true)}
-              className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-6 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(99,102,241,0.38)] transition-all hover:bg-indigo-400 cursor-pointer"
+              className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-white px-6 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 cursor-pointer"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
               <span>{ta.submitBtn}</span>
@@ -1409,14 +1409,14 @@ export default function App() {
           </section>
         ) : (
           <div className="space-y-6">
-            {/* Dashboard Header */}
-            <div className="flex flex-col gap-4 border-b border-white/10 pb-5">
+            {/* Minimalist Practical Dashboard Header */}
+            <div className="flex flex-col gap-4 border-b border-zinc-800 pb-5">
               <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl text-balance">
+                  <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl text-balance">
                     {td.title}
                   </h1>
-                  <p className="mt-1 text-sm text-zinc-400">
+                  <p className="mt-1 text-xs sm:text-sm text-zinc-400">
                     {td.profileLabel}:{' '}
                     <span className="font-medium text-zinc-200">
                       {authSession?.role === 'admin'
@@ -1429,13 +1429,13 @@ export default function App() {
                   </p>
                 </div>
 
-                {/* Company Switcher / Filter (Admin only) or Quota Bar (Company) */}
+                {/* Company Switcher / Filter (Admin) or Quota Bar (Company) + Actions */}
                 <div className="flex flex-wrap items-center gap-2.5">
                   {authSession?.role === 'admin' ? (
                     <>
-                      <div className="flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 backdrop-blur-xl">
-                        <Filter className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
-                        <label htmlFor="admin-company-filter" className="text-[11px] font-medium text-zinc-300">
+                      <div className="flex items-center gap-1.5 rounded-lg border border-teal-400/30 bg-[#101317] px-3 py-1.5">
+                        <Filter className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                        <label htmlFor="admin-company-filter" className="text-[11px] font-medium text-zinc-400">
                           {td.filterCompanyLabel}
                         </label>
                         <select
@@ -1445,7 +1445,7 @@ export default function App() {
                             setAdminCompanyFilter(e.target.value);
                             setSelectedRecordId(null);
                           }}
-                          className="bg-transparent pr-1 text-xs font-semibold text-zinc-100 focus:outline-none cursor-pointer"
+                          className="bg-transparent pr-1 text-xs font-semibold text-white focus:outline-none cursor-pointer"
                         >
                           <option value="all" className="bg-zinc-900 text-zinc-100">
                             {td.filterAllCompanies}
@@ -1458,8 +1458,8 @@ export default function App() {
                         </select>
                       </div>
 
-                      <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 backdrop-blur-xl">
-                        <Shield className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                      <div className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-[#101215] px-3 py-1.5">
+                        <Shield className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
                         <label htmlFor="company-profile-select" className="sr-only">
                           Company profile
                         </label>
@@ -1482,7 +1482,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setIsCompanyModalOpen(true)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-indigo-300 transition-colors hover:bg-white/[0.1] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-[#16191E] px-2.5 py-1 text-[11px] font-medium text-teal-300 transition-colors hover:border-teal-400/50 cursor-pointer"
                         >
                           <Plus className="h-3 w-3" />
                           <span>{td.newProfileBtn}</span>
@@ -1494,7 +1494,7 @@ export default function App() {
                             onClick={handleDeleteCurrentCompany}
                             title={td.deleteProfileTitle}
                             aria-label={td.deleteProfileTitle}
-                            className="rounded-lg p-1 text-zinc-500 transition-colors hover:text-rose-400 cursor-pointer"
+                            className="rounded-md p-1 text-zinc-500 transition-colors hover:text-rose-400 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1502,14 +1502,14 @@ export default function App() {
                       </div>
                     </>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs font-medium text-zinc-200 backdrop-blur-xl">
+                    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 bg-[#101215] px-3.5 py-2 text-xs font-medium text-zinc-200">
                       <div className="flex items-center gap-2">
-                        <Building2 className="h-4 w-4 text-indigo-400 shrink-0" aria-hidden="true" />
+                        <Building2 className="h-4 w-4 text-teal-400 shrink-0" aria-hidden="true" />
                         <span>{authSession?.companyName}</span>
                       </div>
 
                       {typeof authSession?.callsLimit === 'number' && (
-                        <div className="flex items-center gap-2 border-l border-white/10 pl-3">
+                        <div className="flex items-center gap-2 border-l border-zinc-800 pl-3">
                           {(() => {
                             const used = Number(authSession.callsUsed || 0);
                             const limit = Math.max(0, Number(authSession.callsLimit || 0));
@@ -1519,10 +1519,10 @@ export default function App() {
                                 ? 'bg-rose-500'
                                 : pct >= 80
                                 ? 'bg-amber-400'
-                                : 'bg-emerald-400';
+                                : 'bg-teal-400';
                             return (
                               <>
-                                <div className="h-2 w-24 overflow-hidden rounded-full bg-white/10">
+                                <div className="h-1.5 w-24 overflow-hidden rounded-full bg-zinc-800">
                                   <div
                                     className={`h-full transition-all ${barColor}`}
                                     style={{ width: `${pct}%` }}
@@ -1547,7 +1547,7 @@ export default function App() {
                     type="button"
                     onClick={handleGenerateDailySummary}
                     disabled={activeRecords.length === 0}
-                    className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all hover:bg-indigo-400 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-50 cursor-pointer"
                   >
                     <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{td.dailySummaryBtn}</span>
@@ -1557,7 +1557,7 @@ export default function App() {
                     type="button"
                     onClick={handleExportPdf}
                     disabled={isExportingPdf || activeRecords.length === 0}
-                    className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/[0.08] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-zinc-800 bg-[#121418] px-4 py-2 text-xs font-semibold text-zinc-200 transition-colors hover:border-teal-400/50 hover:text-white disabled:opacity-50 cursor-pointer"
                   >
                     {isExportingPdf ? (
                       <>
@@ -1566,12 +1566,12 @@ export default function App() {
                       </>
                     ) : pdfExportedOk ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                        <Check className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
                         <span>{td.pdfDownloaded}</span>
                       </>
                     ) : (
                       <>
-                        <FileDown className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
+                        <FileDown className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
                         <span>{td.exportPdfBtn}</span>
                       </>
                     )}
@@ -1583,16 +1583,16 @@ export default function App() {
                 <div
                   role="tablist"
                   aria-label="Workspace navigation"
-                  className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1"
+                  className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-[#0B0D10] p-1"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={activeTab === 'dashboard'}
                     onClick={() => setActiveTab('dashboard')}
-                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       activeTab === 'dashboard'
-                        ? 'bg-indigo-500 text-white shadow-[0_0_16px_rgba(99,102,241,0.3)]'
+                        ? 'bg-white text-zinc-950 font-semibold'
                         : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
@@ -1605,16 +1605,16 @@ export default function App() {
                     role="tab"
                     aria-selected={activeTab === 'shift'}
                     onClick={() => setActiveTab('shift')}
-                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       activeTab === 'shift'
-                        ? 'bg-indigo-500 text-white shadow-[0_0_16px_rgba(99,102,241,0.3)]'
+                        ? 'bg-white text-zinc-950 font-semibold'
                         : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
                     <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{td.tabShift}</span>
                     {activeCompany.activeShift && (
-                      <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-teal-400" aria-hidden="true" />
                     )}
                   </button>
 
@@ -1623,9 +1623,9 @@ export default function App() {
                     role="tab"
                     aria-selected={activeTab === 'checklist'}
                     onClick={() => setActiveTab('checklist')}
-                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
                       activeTab === 'checklist'
-                        ? 'bg-indigo-500 text-white shadow-[0_0_16px_rgba(99,102,241,0.3)]'
+                        ? 'bg-white text-zinc-950 font-semibold'
                         : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
@@ -1638,9 +1638,9 @@ export default function App() {
                     role="tab"
                     aria-selected={activeTab === 'settings'}
                     onClick={() => setActiveTab('settings')}
-                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       activeTab === 'settings'
-                        ? 'bg-indigo-500 text-white shadow-[0_0_16px_rgba(99,102,241,0.3)]'
+                        ? 'bg-white text-zinc-950 font-semibold'
                         : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
@@ -1654,10 +1654,10 @@ export default function App() {
                       role="tab"
                       aria-selected={activeTab === 'companies'}
                       onClick={() => setActiveTab('companies')}
-                      className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'companies'
-                          ? 'bg-emerald-500 text-white shadow-[0_0_16px_rgba(16,185,129,0.3)]'
-                          : 'text-emerald-300/80 hover:text-emerald-200'
+                          ? 'bg-white text-zinc-950 font-semibold border border-teal-400/50'
+                          : 'text-teal-400/90 hover:text-teal-300'
                       }`}
                     >
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1668,18 +1668,19 @@ export default function App() {
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
                   <span>{td.autosaveNote}</span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-teal-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-teal-400 animate-pulse" aria-hidden="true" />
                     <span>{td.liveStatus}</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => syncCallsFromSupabase(false)}
                     disabled={isManualSyncing}
-                    className="inline-flex min-w-[195px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/20 hover:text-white disabled:opacity-60 cursor-pointer"
+                    className="inline-flex min-w-[195px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-800 bg-[#121418] px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition-colors hover:border-teal-400/50 hover:text-white disabled:opacity-60 cursor-pointer"
                   >
                     <RefreshCw
-                      className={`h-3 w-3 shrink-0 text-indigo-400 ${isManualSyncing ? 'animate-spin' : ''}`}
+                      className={`h-3 w-3 shrink-0 text-teal-400 ${isManualSyncing ? 'animate-spin' : ''}`}
                       aria-hidden="true"
                     />
                     <span>{isManualSyncing ? td.syncingCalls : td.syncCallsBtn}</span>
@@ -1691,7 +1692,7 @@ export default function App() {
             {supabaseError && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+                className="flex items-start gap-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                 <span>Supabase: {supabaseError}</span>
@@ -1738,7 +1739,7 @@ export default function App() {
                     />
                   </div>
 
-                  <div className="xl:col-span-4 xl:sticky xl:top-24">
+                  <div className="xl:col-span-4 xl:sticky xl:top-20">
                     <TelegramBotWidget
                       alerts={activeCompany.telegramAlerts}
                       language={language}
@@ -1829,7 +1830,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-white/10 py-6">
+      <footer className="border-t border-zinc-800/80 py-6">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-6 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <span>{tf.tagline}</span>
           <div className="flex items-center gap-4">
@@ -1843,7 +1844,7 @@ export default function App() {
                 setActiveScreen(activeScreen === 'landing' ? 'dashboard' : 'landing');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="text-zinc-400 transition-colors hover:text-zinc-200 cursor-pointer"
+              className="text-zinc-400 transition-colors hover:text-white cursor-pointer"
             >
               {activeScreen === 'landing' ? tf.toDash : tf.toHome}
             </button>
@@ -1851,7 +1852,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsPromptModalOpen(true)}
-                className="text-zinc-400 transition-colors hover:text-zinc-200 cursor-pointer"
+                className="text-zinc-400 transition-colors hover:text-white cursor-pointer"
               >
                 {tf.promptLink}
               </button>

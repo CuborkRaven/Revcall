@@ -107,10 +107,10 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
 
   return (
     <section id="calls-table" aria-label={t.title}>
-      <div className="glass-panel rounded-2xl overflow-hidden">
-        <div className="flex flex-col gap-4 border-b border-white/10 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="glass-panel rounded-xl overflow-hidden">
+        <div className="flex flex-col gap-4 border-b border-zinc-800 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-white">
               {t.title}
             </h2>
             <p className="mt-0.5 text-xs text-zinc-400">
@@ -121,7 +121,7 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1 sm:flex-initial">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500"
                 aria-hidden="true"
               />
               <input
@@ -130,7 +130,7 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.searchPlaceholder}
                 aria-label={t.searchPlaceholder}
-                className="w-full rounded-xl border border-white/10 bg-white/[0.03] py-2 pl-9 pr-8 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500/60 focus:outline-none sm:w-72"
+                className="w-full rounded-lg border border-zinc-800 bg-[#0A0B0D] py-2 pl-9 pr-8 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none sm:w-64"
               />
               {searchQuery && (
                 <button
@@ -147,7 +147,7 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
             <div
               role="group"
               aria-label="Filter calls"
-              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1"
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-[#0A0B0D] p-1"
             >
               {filterButtons.map((btn) => {
                 const active = filter === btn.key;
@@ -156,9 +156,9 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
                     key={btn.key}
                     type="button"
                     onClick={() => setFilter(btn.key)}
-                    className={`whitespace-nowrap shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
+                    className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
                       active
-                        ? 'bg-indigo-500 text-white'
+                        ? 'bg-white text-zinc-950 font-semibold'
                         : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
@@ -175,7 +175,7 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
             <p className="text-sm font-medium text-zinc-200">
               {t.emptyWorkspaceTitle}
             </p>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-zinc-500">
               {t.emptyWorkspaceSub}
             </p>
           </div>
@@ -184,7 +184,7 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
             <p className="text-sm font-medium text-zinc-200">
               {t.emptyTitle}
             </p>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-zinc-500">
               {t.emptySub}
             </p>
             <button
@@ -193,7 +193,7 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
                 setFilter('all');
                 setSearchQuery('');
               }}
-              className="mt-4 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08] cursor-pointer"
+              className="mt-4 rounded-lg border border-zinc-700 bg-[#15181C] px-4 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-teal-400/50 hover:text-white cursor-pointer"
             >
               {t.resetFilter}
             </button>
@@ -202,25 +202,25 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-white/10 bg-white/[0.02] text-xs font-medium text-zinc-400">
-                  <th scope="col" className="px-6 py-3.5 whitespace-nowrap">{t.colTime}</th>
-                  <th scope="col" className="px-4 py-3.5">{t.colClient}</th>
-                  <th scope="col" className="px-4 py-3.5 whitespace-nowrap">{t.colAdmin}</th>
-                  <th scope="col" className="px-4 py-3.5 text-right whitespace-nowrap">{t.colScore}</th>
-                  <th scope="col" className="px-4 py-3.5 whitespace-nowrap">{t.colStatus}</th>
-                  <th scope="col" className="px-4 py-3.5 text-right whitespace-nowrap">{t.colLoss}</th>
-                  <th scope="col" className="px-6 py-3.5">{t.colReason}</th>
+                <tr className="border-b border-zinc-800 bg-[#0D0F12] text-xs font-medium text-zinc-500">
+                  <th scope="col" className="px-6 py-3 whitespace-nowrap">{t.colTime}</th>
+                  <th scope="col" className="px-4 py-3">{t.colClient}</th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">{t.colAdmin}</th>
+                  <th scope="col" className="px-4 py-3 text-right whitespace-nowrap">{t.colScore}</th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">{t.colStatus}</th>
+                  <th scope="col" className="px-4 py-3 text-right whitespace-nowrap">{t.colLoss}</th>
+                  <th scope="col" className="px-6 py-3">{t.colReason}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-zinc-800/70">
                 {filteredRecords.map((record) => {
                   const isSelected = selectedId === record.id;
-                  const scoreBadgeStyle =
+                  const scoreStyle =
                     record.score < 6
-                      ? 'border-rose-500/30 bg-rose-500/10 text-rose-400'
+                      ? 'border-rose-500/35 text-rose-400'
                       : record.score < 8
-                      ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-                      : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400';
+                      ? 'border-zinc-700 text-zinc-200'
+                      : 'border-teal-400/40 text-teal-400';
 
                   const statusLabel = !record.isTargetLead
                     ? t.statusNonTarget
@@ -229,10 +229,10 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
                     : t.statusBooked;
 
                   const statusColor = !record.isTargetLead
-                    ? 'text-zinc-400'
+                    ? 'text-zinc-500'
                     : record.isLostLead
                     ? 'text-rose-400 font-medium'
-                    : 'text-emerald-400 font-medium';
+                    : 'text-teal-400 font-medium';
 
                   const recCurrency = record.currency || defaultCurrency;
 
@@ -249,51 +249,51 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
                       tabIndex={0}
                       role="button"
                       aria-label={record.clientName}
-                      className={`group cursor-pointer transition-colors focus-visible:outline-none focus-visible:bg-indigo-500/10 ${
+                      className={`group cursor-pointer transition-colors focus-visible:outline-none focus-visible:bg-teal-400/[0.06] ${
                         isSelected
-                          ? 'bg-indigo-500/[0.09]'
-                          : 'hover:bg-white/[0.03]'
+                          ? 'bg-teal-400/[0.06]'
+                          : 'hover:bg-white/[0.025]'
                       }`}
                     >
-                      <td className="px-6 py-4 align-top whitespace-nowrap">
+                      <td className="px-6 py-3.5 align-top whitespace-nowrap">
                         <div className="font-mono-tabular text-xs font-medium text-zinc-200">
                           {record.timestamp}
                         </div>
-                        <div className="mt-1 flex items-center gap-1.5 text-xs text-zinc-400 tabular-nums">
+                        <div className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 tabular-nums">
                           <span>{translateChannel(record.channel, language)}</span>
                           <span aria-hidden="true">·</span>
                           <span>{record.durationOrLength}</span>
                         </div>
                       </td>
 
-                      <td className="px-4 py-4 align-top">
-                        <div className="font-medium text-zinc-100">
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="font-medium text-white">
                           {record.clientName}
                         </div>
-                        <div className="mt-1 text-xs text-zinc-400">
+                        <div className="mt-1 text-xs text-zinc-500">
                           {record.phone && record.phone !== record.clientName
                             ? `${record.phone} · ${record.serviceRequested}`
                             : record.serviceRequested}
                         </div>
                       </td>
 
-                      <td className="px-4 py-4 align-top whitespace-nowrap text-xs text-zinc-300">
+                      <td className="px-4 py-3.5 align-top whitespace-nowrap text-xs text-zinc-300">
                         {record.adminName}
                       </td>
 
-                      <td className="px-4 py-4 align-top text-right whitespace-nowrap">
+                      <td className="px-4 py-3.5 align-top text-right whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center rounded-lg border px-2.5 py-1 font-mono-tabular text-xs font-semibold ${scoreBadgeStyle}`}
+                          className={`inline-flex items-center rounded-md border bg-[#0B0D10] px-2.5 py-1 font-mono-tabular text-xs font-semibold ${scoreStyle}`}
                         >
                           {record.score} / 10
                         </span>
                       </td>
 
-                      <td className="px-4 py-4 align-top whitespace-nowrap text-xs">
+                      <td className="px-4 py-3.5 align-top whitespace-nowrap text-xs">
                         <span className={statusColor}>{statusLabel}</span>
                       </td>
 
-                      <td className="px-4 py-4 align-top text-right whitespace-nowrap">
+                      <td className="px-4 py-3.5 align-top text-right whitespace-nowrap">
                         <span
                           className={`font-mono-tabular text-xs font-medium ${
                             record.potentialRevenue > 0 ? 'text-rose-400' : 'text-zinc-500'
@@ -303,13 +303,13 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 align-top max-w-xs">
+                      <td className="px-6 py-3.5 align-top max-w-xs">
                         <div className="flex items-start justify-between gap-3">
                           <p className="line-clamp-2 text-xs leading-relaxed text-zinc-300">
                             {record.leakReason}
                           </p>
                           <ChevronRight
-                            className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-zinc-600 transition-transform group-hover:translate-x-0.5 group-hover:text-teal-400"
                             aria-hidden="true"
                           />
                         </div>

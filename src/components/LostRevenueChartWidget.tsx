@@ -123,35 +123,35 @@ export const LostRevenueChartWidget: React.FC<LostRevenueChartWidgetProps> = ({
 
   return (
     <section id="lost-revenue-trend" aria-label={t.title}>
-      <div className="glass-panel rounded-2xl p-6">
-        <div className="flex flex-col gap-4 border-b border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="glass-panel rounded-xl p-6">
+        <div className="flex flex-col gap-4 border-b border-zinc-800 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-400">
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-[#15181C] text-rose-400">
               <TrendingDown className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-zinc-100">{t.title}</h2>
+              <h2 className="text-base font-semibold text-white">{t.title}</h2>
               <p className="mt-0.5 text-xs text-zinc-400">{t.subtitle}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-5 shrink-0">
             <div>
-              <div className="text-[11px] text-zinc-400">{t.total30dLabel}</div>
+              <div className="text-[11px] text-zinc-500">{t.total30dLabel}</div>
               <div className="font-mono-tabular text-lg font-semibold text-rose-400">
                 {formatCurrencyAmount(total30dLoss, language, displayCurrency)}
               </div>
             </div>
-            <div className="h-7 w-px bg-white/10 hidden sm:block" aria-hidden="true" />
+            <div className="h-7 w-px bg-zinc-800 hidden sm:block" aria-hidden="true" />
             <div>
-              <div className="text-[11px] text-zinc-400">{t.peakDayLabel}</div>
+              <div className="text-[11px] text-zinc-500">{t.peakDayLabel}</div>
               <div className="font-mono-tabular text-sm font-medium text-zinc-200">
                 {formatCurrencyAmount(peakLoss, language, displayCurrency)}
               </div>
             </div>
-            <div className="h-7 w-px bg-white/10 hidden sm:block" aria-hidden="true" />
+            <div className="h-7 w-px bg-zinc-800 hidden sm:block" aria-hidden="true" />
             <div>
-              <div className="text-[11px] text-zinc-400">{t.lostLeadsLabel}</div>
+              <div className="text-[11px] text-zinc-500">{t.lostLeadsLabel}</div>
               <div className="font-mono-tabular text-sm font-medium text-zinc-200">
                 {totalLostLeads}
               </div>
@@ -162,7 +162,7 @@ export const LostRevenueChartWidget: React.FC<LostRevenueChartWidgetProps> = ({
         <div className="relative mt-5 h-64 w-full">
           {!hasAnyData && (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-              <div className="rounded-xl border border-white/10 bg-[#09090B]/85 px-4 py-2.5 text-center backdrop-blur-md">
+              <div className="rounded-lg border border-zinc-800 bg-[#0B0D10]/95 px-4 py-2.5 text-center">
                 <p className="text-xs font-medium text-zinc-300">{t.emptyHint}</p>
               </div>
             </div>
@@ -174,7 +174,7 @@ export const LostRevenueChartWidget: React.FC<LostRevenueChartWidgetProps> = ({
               margin={{ top: 10, right: 14, left: 4, bottom: 4 }}
             >
               <CartesianGrid
-                stroke="rgba(255,255,255,0.06)"
+                stroke="rgba(255,255,255,0.05)"
                 strokeDasharray="3 3"
                 vertical={false}
               />
@@ -182,7 +182,7 @@ export const LostRevenueChartWidget: React.FC<LostRevenueChartWidgetProps> = ({
                 dataKey="label"
                 tick={{ fill: '#71717A', fontSize: 11 }}
                 tickLine={false}
-                axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
+                axisLine={{ stroke: '#27272A' }}
                 interval={4}
               />
               <YAxis
@@ -196,12 +196,12 @@ export const LostRevenueChartWidget: React.FC<LostRevenueChartWidgetProps> = ({
                 }
               />
               <Tooltip
-                cursor={{ stroke: 'rgba(244,63,94,0.35)', strokeWidth: 1 }}
+                cursor={{ stroke: 'rgba(45,212,191,0.35)', strokeWidth: 1 }}
                 content={({ active, payload }) => {
                   if (!active || !payload || payload.length === 0) return null;
                   const point = payload[0].payload as DayDataPoint;
                   return (
-                    <div className="rounded-xl border border-white/15 bg-[#121216]/95 px-3.5 py-2.5 shadow-xl backdrop-blur-xl">
+                    <div className="rounded-lg border border-zinc-700 bg-[#121418] px-3.5 py-2.5 shadow-xl">
                       <div className="text-[11px] font-medium text-zinc-400">
                         {point.fullDate}
                       </div>
@@ -219,10 +219,10 @@ export const LostRevenueChartWidget: React.FC<LostRevenueChartWidgetProps> = ({
                 type="monotone"
                 dataKey="lostRevenue"
                 name={t.seriesName}
-                stroke="#F43F5E"
-                strokeWidth={2.5}
-                dot={{ r: 3, fill: '#F43F5E', stroke: '#09090B', strokeWidth: 1.5 }}
-                activeDot={{ r: 5, fill: '#FB7185', stroke: '#FFF', strokeWidth: 1.5 }}
+                stroke="#2DD4BF"
+                strokeWidth={2}
+                dot={{ r: 2.5, fill: '#2DD4BF', stroke: '#08090B', strokeWidth: 1.5 }}
+                activeDot={{ r: 4.5, fill: '#FFFFFF', stroke: '#2DD4BF', strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             </LineChart>

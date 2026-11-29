@@ -59,7 +59,6 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Create form state
   const [newName, setNewName] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newApiKey, setNewApiKey] = useState(() => generateRandomApiKey());
@@ -239,15 +238,15 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
 
   return (
     <section aria-label={t.title} className="space-y-6">
-      <div className="glass-panel rounded-2xl p-6">
-        <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="glass-panel rounded-xl p-6">
+        <div className="flex flex-col gap-4 border-b border-zinc-800 pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-teal-400/35 bg-[#12161A] text-teal-400">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-zinc-100">{t.title}</h2>
-              <p className="mt-1 text-xs sm:text-sm text-zinc-400 max-w-2xl">
+              <h2 className="text-base font-semibold text-white">{t.title}</h2>
+              <p className="mt-1 text-xs text-zinc-400 max-w-2xl">
                 {t.subtitle}
               </p>
             </div>
@@ -257,9 +256,9 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
             type="button"
             onClick={loadCompanies}
             disabled={isLoading}
-            className="inline-flex items-center gap-2 self-start rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08] disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 self-start rounded-lg border border-zinc-800 bg-[#15181C] px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-teal-400/50 hover:text-white disabled:opacity-60 cursor-pointer"
           >
-            <RefreshCw className={`h-3.5 w-3.5 text-indigo-400 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 text-teal-400 ${isLoading ? 'animate-spin' : ''}`} />
             <span>{t.refreshBtn}</span>
           </button>
         </div>
@@ -267,7 +266,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
         {errorMsg && (
           <div
             role="alert"
-            className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+            className="mt-5 flex items-start gap-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
             <span>{errorMsg}</span>
@@ -275,13 +274,12 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
         )}
 
         <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
-          {/* Create New Client Form */}
           <form
             onSubmit={handleCreateCompany}
-            className="xl:col-span-4 rounded-2xl border border-white/10 bg-white/[0.02] p-5 space-y-4"
+            className="xl:col-span-4 rounded-xl border border-zinc-800 bg-[#0B0D10] p-5 space-y-4"
           >
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-              <Plus className="h-4 w-4 text-indigo-400" />
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Plus className="h-4 w-4 text-teal-400" />
               <span>{t.createTitle}</span>
             </h3>
 
@@ -297,7 +295,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder={t.companyNamePlaceholder}
-                className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500/70 focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-zinc-800 bg-[#121418] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
               />
             </div>
 
@@ -313,7 +311,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder={t.passwordPlaceholder}
-                className="font-mono-tabular mt-1.5 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500/70 focus:outline-none"
+                className="font-mono-tabular mt-1.5 w-full rounded-lg border border-zinc-800 bg-[#121418] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
               />
             </div>
 
@@ -325,7 +323,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setNewApiKey(generateRandomApiKey())}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-400 hover:text-indigo-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-400 hover:text-teal-300 cursor-pointer"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>{t.generateKeyBtn}</span>
@@ -338,7 +336,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                 value={newApiKey}
                 onChange={(e) => setNewApiKey(e.target.value)}
                 placeholder={t.apiKeyPlaceholder}
-                className="font-mono-tabular mt-1.5 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-xs text-indigo-200 placeholder:text-zinc-500 focus:border-indigo-500/70 focus:outline-none"
+                className="font-mono-tabular mt-1.5 w-full rounded-lg border border-zinc-800 bg-[#121418] px-3.5 py-2.5 text-xs text-teal-300 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
               />
             </div>
 
@@ -354,7 +352,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                   required
                   value={newLimit}
                   onChange={(e) => setNewLimit(e.target.value)}
-                  className="font-mono-tabular mt-1.5 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-zinc-100 focus:border-indigo-500/70 focus:outline-none"
+                  className="font-mono-tabular mt-1.5 w-full rounded-lg border border-zinc-800 bg-[#121418] px-3.5 py-2.5 text-sm text-zinc-100 focus:border-teal-400/65 focus:outline-none"
                 />
               </div>
 
@@ -368,7 +366,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                   value={newChatId}
                   onChange={(e) => setNewChatId(e.target.value)}
                   placeholder={t.chatIdPlaceholder}
-                  className="font-mono-tabular mt-1.5 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500/70 focus:outline-none"
+                  className="font-mono-tabular mt-1.5 w-full rounded-lg border border-zinc-800 bg-[#121418] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
                 />
               </div>
             </div>
@@ -378,7 +376,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                 type="checkbox"
                 checked={newActive}
                 onChange={(e) => setNewActive(e.target.checked)}
-                className="h-4 w-4 rounded border-white/20 bg-white/5 text-indigo-500 focus:ring-indigo-500"
+                className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-teal-400"
               />
               <span>{t.activeLabel}</span>
             </label>
@@ -386,7 +384,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
             <button
               type="submit"
               disabled={isCreating}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all hover:bg-indigo-400 disabled:opacity-60 cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-60 cursor-pointer"
             >
               {isCreating ? (
                 <>
@@ -402,7 +400,6 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
             </button>
           </form>
 
-          {/* Existing Companies List */}
           <div className="xl:col-span-8 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-zinc-200">
@@ -411,15 +408,15 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
             </div>
 
             {isLoading ? (
-              <div className="flex items-center justify-center rounded-2xl border border-white/10 bg-white/[0.02] py-14 text-sm text-zinc-400">
-                <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-400" />
+              <div className="flex items-center justify-center rounded-xl border border-zinc-800 bg-[#0B0D10] py-14 text-sm text-zinc-400">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin text-teal-400" />
                 <span>Loading...</span>
               </div>
             ) : companies.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-12 text-center">
+              <div className="rounded-xl border border-zinc-800 bg-[#0B0D10] px-6 py-12 text-center">
                 <Building2 className="mx-auto h-8 w-8 text-zinc-500" />
                 <p className="mt-3 text-sm font-medium text-zinc-200">{t.emptyTitle}</p>
-                <p className="mt-1 text-xs text-zinc-400 max-w-md mx-auto">{t.emptySub}</p>
+                <p className="mt-1 text-xs text-zinc-500 max-w-md mx-auto">{t.emptySub}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -440,21 +437,21 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                       ? 'bg-rose-500'
                       : pct >= 80
                       ? 'bg-amber-400'
-                      : 'bg-emerald-400';
+                      : 'bg-teal-400';
 
                   return (
                     <div
                       key={idKey}
-                      className="rounded-2xl border border-white/10 bg-white/[0.025] p-4 sm:p-5 space-y-4"
+                      className="rounded-xl border border-zinc-800 bg-[#0B0D10] p-4 sm:p-5 space-y-4"
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-[#15181C] text-teal-400">
                             <Building2 className="h-4 w-4" />
                           </div>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h4 className="truncate text-sm font-semibold text-zinc-100">
+                            <div className="flex items-center gap-2.5">
+                              <h4 className="truncate text-sm font-semibold text-white">
                                 {company.company_name}
                               </h4>
                               <button
@@ -465,17 +462,17 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                                     [idKey]: { ...draft, is_active: !draft.is_active },
                                   }))
                                 }
-                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition-colors cursor-pointer ${
+                                className={`rounded-md px-2 py-0.5 text-[11px] font-medium border transition-colors cursor-pointer ${
                                   draft.is_active
-                                    ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
-                                    : 'border-rose-500/35 bg-rose-500/15 text-rose-300'
+                                    ? 'border-teal-400/40 bg-teal-400/10 text-teal-300'
+                                    : 'border-rose-500/40 bg-rose-500/10 text-rose-300'
                                 }`}
                               >
                                 {draft.is_active ? t.statusActive : t.statusDisabled}
                               </button>
                             </div>
                             <div className="mt-1.5 flex items-center gap-2">
-                              <div className="h-1.5 w-32 overflow-hidden rounded-full bg-white/10">
+                              <div className="h-1.5 w-32 overflow-hidden rounded-full bg-zinc-800">
                                 <div
                                   className={`h-full transition-all ${barColor}`}
                                   style={{ width: `${pct}%` }}
@@ -489,7 +486,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                                   type="button"
                                   title={t.resetUsedBtn}
                                   onClick={() => handleSaveRow(company, 0)}
-                                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                                  className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-[#15181C] px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-white cursor-pointer"
                                 >
                                   <RotateCcw className="h-2.5 w-2.5" />
                                   <span>0</span>
@@ -504,7 +501,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                             type="button"
                             onClick={() => handleSaveRow(company)}
                             disabled={savingId === idKey}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white transition-all hover:bg-indigo-400 disabled:opacity-60 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-60 cursor-pointer"
                           >
                             {savingId === idKey ? (
                               <>
@@ -513,7 +510,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                               </>
                             ) : savedId === idKey ? (
                               <>
-                                <Check className="h-3.5 w-3.5 text-emerald-300" />
+                                <Check className="h-3.5 w-3.5 text-teal-600" />
                                 <span>{t.savedRowBadge}</span>
                               </>
                             ) : (
@@ -529,7 +526,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
                           <label className="flex items-center gap-1 text-[11px] font-medium text-zinc-400">
-                            <KeyRound className="h-3 w-3 text-indigo-400" />
+                            <KeyRound className="h-3 w-3 text-teal-400" />
                             <span>{t.colApiKey}</span>
                           </label>
                           <div className="mt-1 flex items-center gap-1">
@@ -542,16 +539,16 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                                   [idKey]: { ...draft, api_key: e.target.value },
                                 }))
                               }
-                              className="font-mono-tabular w-full rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-indigo-200 focus:border-indigo-500/70 focus:outline-none"
+                              className="font-mono-tabular w-full rounded-lg border border-zinc-800 bg-[#121418] px-2.5 py-1.5 text-xs text-teal-300 focus:border-teal-400/65 focus:outline-none"
                             />
                             <button
                               type="button"
                               onClick={() => handleCopyApiKey(idKey, draft.api_key)}
                               title={t.copyKey}
-                              className="shrink-0 rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-zinc-300 hover:bg-white/[0.08] cursor-pointer"
+                              className="shrink-0 rounded-lg border border-zinc-800 bg-[#15181C] p-1.5 text-zinc-300 hover:border-teal-400/50 cursor-pointer"
                             >
                               {copiedKeyId === idKey ? (
-                                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                                <Check className="h-3.5 w-3.5 text-teal-400" />
                               ) : (
                                 <Copy className="h-3.5 w-3.5" />
                               )}
@@ -573,13 +570,13 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                                 [idKey]: { ...draft, calls_limit: e.target.value },
                               }))
                             }
-                            className="font-mono-tabular mt-1 w-full rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-100 focus:border-indigo-500/70 focus:outline-none"
+                            className="font-mono-tabular mt-1 w-full rounded-lg border border-zinc-800 bg-[#121418] px-2.5 py-1.5 text-xs text-zinc-100 focus:border-teal-400/65 focus:outline-none"
                           />
                         </div>
 
                         <div>
                           <label className="flex items-center gap-1 text-[11px] font-medium text-zinc-400">
-                            <Send className="h-3 w-3 text-indigo-400" />
+                            <Send className="h-3 w-3 text-teal-400" />
                             <span>{t.colTelegram}</span>
                           </label>
                           <input
@@ -592,7 +589,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                               }))
                             }
                             placeholder="Chat ID"
-                            className="font-mono-tabular mt-1 w-full rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-500/70 focus:outline-none"
+                            className="font-mono-tabular mt-1 w-full rounded-lg border border-zinc-800 bg-[#121418] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
                           />
                         </div>
 
@@ -610,7 +607,7 @@ export const CompaniesAdminView: React.FC<CompaniesAdminViewProps> = ({
                               }))
                             }
                             placeholder={t.newPasswordPlaceholder}
-                            className="font-mono-tabular mt-1 w-full rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-500/70 focus:outline-none"
+                            className="font-mono-tabular mt-1 w-full rounded-lg border border-zinc-800 bg-[#121418] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
                           />
                         </div>
                       </div>

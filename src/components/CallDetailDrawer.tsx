@@ -95,29 +95,29 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
     record.score < 6
       ? 'text-rose-400'
       : record.score < 8
-      ? 'text-amber-300'
-      : 'text-emerald-400';
+      ? 'text-zinc-200'
+      : 'text-teal-400';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="drawer-title"
     >
       <div
-        className="glass-panel-elevated flex h-full w-full max-w-2xl flex-col overflow-hidden border-l border-white/10"
+        className="glass-panel-elevated flex h-full w-full max-w-2xl flex-col overflow-hidden border-l border-zinc-800"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 px-6 py-5">
+        <div className="flex items-start justify-between gap-4 border-b border-zinc-800 px-6 py-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 tabular-nums">
               <span>{translateDateLabel(record.dateLabel, language)}, {record.timestamp}</span>
               <span aria-hidden="true">·</span>
               <span>{translateChannel(record.channel, language)} ({record.durationOrLength})</span>
             </div>
-            <h3 id="drawer-title" className="mt-1.5 text-lg font-semibold text-zinc-100">
+            <h3 id="drawer-title" className="mt-1.5 text-lg font-semibold text-white">
               {record.clientName}
             </h3>
             <p className="mt-0.5 text-sm text-zinc-400">
@@ -129,16 +129,16 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-xl p-2 text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-zinc-100 cursor-pointer"
+            className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
-          <div className="grid grid-cols-3 gap-3 border-b border-white/10 pb-6">
+          <div className="grid grid-cols-3 gap-3 border-b border-zinc-800 pb-6">
             <div>
-              <div className="text-xs text-zinc-400">{t.adminScore}</div>
+              <div className="text-xs text-zinc-500">{t.adminScore}</div>
               <div className={`mt-1.5 font-mono-tabular text-2xl font-semibold ${scoreTone}`}>
                 {record.score} / 10
               </div>
@@ -146,14 +146,14 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
             </div>
 
             <div>
-              <div className="text-xs text-zinc-400">{t.leadStatus}</div>
+              <div className="text-xs text-zinc-500">{t.leadStatus}</div>
               <div
                 className={`mt-1.5 text-base font-semibold ${
                   !record.isTargetLead
                     ? 'text-zinc-300'
                     : record.isLostLead
                     ? 'text-rose-400'
-                    : 'text-emerald-400'
+                    : 'text-teal-400'
                 }`}
               >
                 {!record.isTargetLead
@@ -162,13 +162,13 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
                   ? t.statusLost
                   : t.statusBooked}
               </div>
-              <div className="mt-1 text-xs text-zinc-400">
+              <div className="mt-1 text-xs text-zinc-500">
                 {record.isTargetLead ? t.targetTag : t.nonTargetTag}
               </div>
             </div>
 
             <div>
-              <div className="text-xs text-zinc-400">{t.lostRevenue}</div>
+              <div className="text-xs text-zinc-500">{t.lostRevenue}</div>
               <div
                 className={`mt-1.5 font-mono-tabular text-2xl font-semibold ${
                   record.potentialRevenue > 0 ? 'text-rose-400' : 'text-zinc-200'
@@ -176,7 +176,7 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
               >
                 {formatCurrencyAmount(record.potentialRevenue, language, recCurrency)}
               </div>
-              <div className="mt-1 text-xs text-zinc-400 tabular-nums">
+              <div className="mt-1 text-xs text-zinc-500 tabular-nums">
                 {t.baseCheckTag}: {formatCurrencyAmount(record.avgCheck, language, recCurrency)}
               </div>
             </div>
@@ -187,10 +187,10 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
               {record.isLostLead ? t.leakTitle : t.outcomeTitle}
             </h4>
             <p
-              className={`mt-2 rounded-2xl border px-4 py-3 text-sm leading-relaxed ${
+              className={`mt-2 rounded-xl border px-4 py-3 text-sm leading-relaxed ${
                 record.isLostLead
-                  ? 'border-rose-500/25 bg-rose-500/[0.08] text-rose-100'
-                  : 'border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-100'
+                  ? 'border-rose-500/30 bg-[#151113] text-rose-100'
+                  : 'border-teal-400/30 bg-[#0F1415] text-zinc-100'
               }`}
             >
               {record.leakReason}
@@ -202,7 +202,7 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
               {t.mistakesTitle}
             </h4>
             {record.mistakes.length === 0 ? (
-              <p className="mt-2 text-sm text-zinc-400">
+              <p className="mt-2 text-sm text-zinc-500">
                 {t.noMistakes}
               </p>
             ) : (
@@ -210,9 +210,9 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
                 {record.mistakes.map((mistake, idx) => (
                   <li
                     key={idx}
-                    className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm leading-relaxed text-zinc-200"
+                    className="flex items-start gap-3 rounded-lg border border-zinc-800 bg-[#0B0D10] px-4 py-2.5 text-sm leading-relaxed text-zinc-200"
                   >
-                    <span className="font-mono-tabular mt-0.5 text-xs font-semibold text-zinc-400">
+                    <span className="font-mono-tabular mt-0.5 text-xs font-semibold text-zinc-500">
                       0{idx + 1}.
                     </span>
                     <span>{mistake}</span>
@@ -222,10 +222,10 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
             )}
           </div>
 
-          <div className="border-t border-white/10 pt-5">
+          <div className="border-t border-zinc-800 pt-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h4 className="text-sm font-semibold text-zinc-100">
+                <h4 className="text-sm font-semibold text-white">
                   {t.tgSectionTitle}
                 </h4>
                 <p className="mt-0.5 text-xs text-zinc-400">
@@ -236,7 +236,7 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
                 type="button"
                 onClick={handleGenerateTelegram}
                 disabled={isGenerating}
-                className="inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-400 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-400 cursor-pointer"
               >
                 {isGenerating ? (
                   <>
@@ -253,26 +253,26 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
             </div>
 
             {telegramError && (
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+              <div className="mt-3 flex items-start gap-2 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                 <span>{telegramError}</span>
               </div>
             )}
 
             {record.telegramDraft && (
-              <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-2">
+              <div className="mt-3 rounded-xl border border-zinc-800 bg-[#0B0D10] p-4">
+                <div className="mb-2 flex items-center justify-between border-b border-zinc-800 pb-2">
                   <span className="text-xs font-medium text-zinc-400">
                     {t.tgPreviewLabel}
                   </span>
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.1] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-[#15181C] px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-teal-400/50 cursor-pointer"
                   >
                     {copied ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <Check className="h-3.5 w-3.5 text-teal-400" />
                         <span>{t.copied}</span>
                       </>
                     ) : (
@@ -290,7 +290,7 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
             )}
           </div>
 
-          <div className="border-t border-white/10 pt-5">
+          <div className="border-t border-zinc-800 pt-5">
             <h4 className="text-xs font-semibold tracking-wide text-zinc-400">
               {t.dialogueTitle}
             </h4>
@@ -300,15 +300,15 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
                 return (
                   <div
                     key={idx}
-                    className={`rounded-2xl border px-4 py-3 ${
+                    className={`rounded-xl border px-4 py-3 ${
                       isAdmin
-                        ? 'border-indigo-500/25 bg-indigo-500/[0.07]'
-                        : 'border-white/10 bg-white/[0.03]'
+                        ? 'border-teal-400/25 bg-[#0E1315]'
+                        : 'border-zinc-800 bg-[#0B0D10]'
                     }`}
                   >
                     <div
                       className={`text-xs font-semibold ${
-                        isAdmin ? 'text-indigo-300' : 'text-zinc-300'
+                        isAdmin ? 'text-teal-400' : 'text-zinc-400'
                       }`}
                     >
                       {translateSpeaker(turn.speaker, language)}

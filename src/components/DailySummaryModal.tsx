@@ -90,19 +90,19 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="daily-summary-title"
     >
       <div
-        className="glass-panel-elevated flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl"
+        className="glass-panel-elevated flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <div>
-            <h3 id="daily-summary-title" className="text-base font-semibold text-zinc-100">
+            <h3 id="daily-summary-title" className="text-base font-semibold text-white">
               {t.title} — {companyName}
             </h3>
             <p className="mt-0.5 text-xs text-zinc-400">
@@ -113,7 +113,7 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-xl p-2 text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-zinc-100 cursor-pointer"
+            className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -122,7 +122,7 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
         <div className="flex-1 overflow-y-auto p-6">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Loader2 className="h-7 w-7 animate-spin text-indigo-400" />
+              <Loader2 className="h-7 w-7 animate-spin text-teal-400" />
               <p className="mt-3 text-sm font-medium text-zinc-200">
                 {t.loadingTitle}
               </p>
@@ -131,34 +131,34 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
               </p>
             </div>
           ) : error ? (
-            <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 text-sm text-rose-200">
+            <div className="flex items-start gap-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 p-4 text-sm text-rose-200">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
               <span>{error}</span>
             </div>
           ) : summary ? (
             <div className="space-y-6">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3.5">
+                <div className="rounded-lg border border-zinc-800 bg-[#0B0D10] p-3.5">
                   <div className="text-[11px] text-zinc-400">{t.totalCalls}</div>
-                  <div className="mt-1 font-mono-tabular text-2xl font-semibold text-zinc-100">
+                  <div className="mt-1 font-mono-tabular text-2xl font-semibold text-white">
                     {summary.totalCalls}
                   </div>
                 </div>
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.08] p-3.5">
-                  <div className="text-[11px] text-rose-300">{t.lostLeads}</div>
+                <div className="rounded-lg border border-rose-500/30 bg-[#151113] p-3.5">
+                  <div className="text-[11px] text-zinc-400">{t.lostLeads}</div>
                   <div className="mt-1 font-mono-tabular text-2xl font-semibold text-rose-400">
                     {summary.lostLeads}
                   </div>
                 </div>
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.08] p-3.5">
-                  <div className="text-[11px] text-rose-300">{t.lostRevenue}</div>
+                <div className="rounded-lg border border-rose-500/30 bg-[#151113] p-3.5">
+                  <div className="text-[11px] text-zinc-400">{t.lostRevenue}</div>
                   <div className="mt-1 font-mono-tabular text-xl font-semibold text-rose-400">
                     {formatCurrencyAmount(summary.totalLostRevenue, language, summary.currency || defaultCurrency)}
                   </div>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3.5">
+                <div className="rounded-lg border border-zinc-800 bg-[#0B0D10] p-3.5">
                   <div className="text-[11px] text-zinc-400">{t.avgScore}</div>
-                  <div className="mt-1 font-mono-tabular text-2xl font-semibold text-zinc-100">
+                  <div className="mt-1 font-mono-tabular text-2xl font-semibold text-teal-400">
                     {summary.averageScore} / 10
                   </div>
                 </div>
@@ -166,7 +166,7 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
 
               <div>
                 <h4 className="text-xs font-semibold text-zinc-400">{t.verdictTitle}</h4>
-                <p className="mt-2 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-relaxed text-zinc-200">
+                <p className="mt-2 rounded-xl border border-zinc-800 bg-[#0B0D10] p-4 text-sm leading-relaxed text-zinc-200">
                   {summary.ownerVerdict}
                 </p>
               </div>
@@ -180,7 +180,7 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
                     {summary.topMistakes.map((m, i) => (
                       <li
                         key={i}
-                        className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs leading-relaxed text-zinc-200"
+                        className="flex items-start gap-2.5 rounded-lg border border-zinc-800 bg-[#0B0D10] px-3.5 py-2.5 text-xs leading-relaxed text-zinc-200"
                       >
                         <span className="font-mono-tabular font-semibold text-rose-400">
                           0{i + 1}.
@@ -199,9 +199,9 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
                     {summary.actionPlan.map((step, i) => (
                       <li
                         key={i}
-                        className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs leading-relaxed text-zinc-200"
+                        className="flex items-start gap-2.5 rounded-lg border border-zinc-800 bg-[#0B0D10] px-3.5 py-2.5 text-xs leading-relaxed text-zinc-200"
                       >
-                        <span className="font-mono-tabular font-semibold text-emerald-400">
+                        <span className="font-mono-tabular font-semibold text-teal-400">
                           0{i + 1}.
                         </span>
                         <span>{step}</span>
@@ -223,7 +223,7 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
                   >
                     {copied ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <Check className="h-3.5 w-3.5 text-teal-400" />
                         <span>{TRANSLATIONS[language].drawer.copied}</span>
                       </>
                     ) : (
@@ -234,21 +234,21 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
                     )}
                   </button>
                 </div>
-                <pre className="mt-2 whitespace-pre-wrap rounded-2xl border border-white/10 bg-white/[0.03] p-4 font-sans text-xs leading-relaxed text-zinc-200">
+                <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-zinc-800 bg-[#0B0D10] p-4 font-sans text-xs leading-relaxed text-zinc-200">
                   {summary.telegramSummaryText}
                 </pre>
               </div>
 
               {tgSendState && (
                 <div
-                  className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs ${
+                  className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-xs ${
                     tgSendState.type === 'success'
-                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
+                      ? 'border-teal-400/35 bg-teal-400/10 text-teal-200'
                       : 'border-rose-500/35 bg-rose-500/10 text-rose-200'
                   }`}
                 >
                   {tgSendState.type === 'success' ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
                   ) : (
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                   )}
@@ -260,11 +260,11 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
         </div>
 
         {summary && !isLoading && (
-          <div className="flex items-center justify-end gap-3 border-t border-white/10 px-6 py-4">
+          <div className="flex items-center justify-end gap-3 border-t border-zinc-800 px-6 py-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-100 cursor-pointer"
+              className="rounded-lg px-4 py-2 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer"
             >
               {t.close}
             </button>
@@ -272,7 +272,7 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
               type="button"
               onClick={handleSend}
               disabled={isSendingTg}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all hover:bg-indigo-400 disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-60 cursor-pointer"
             >
               {isSendingTg ? (
                 <>

@@ -35,54 +35,54 @@ export const KpiSummaryBar: React.FC<KpiSummaryBarProps> = ({
   return (
     <section id="kpi-overview" aria-label={t.totalTitle}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="glass-panel glass-panel-hover rounded-2xl p-5">
+        <div className="glass-panel glass-panel-hover rounded-xl p-5">
           <div className="text-xs font-medium text-zinc-400">
             {t.totalTitle}
           </div>
-          <div className="mt-3 font-mono-tabular text-3xl font-semibold tracking-tight text-zinc-100">
+          <div className="mt-2.5 font-mono-tabular text-3xl font-semibold tracking-tight text-white">
             {totalCalls}
           </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
+          <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500 tabular-nums">
             <span>{t.callsLabel}: {phoneCount}</span>
             <span aria-hidden="true">·</span>
             <span>{t.chatsLabel}: {chatCount}</span>
           </div>
         </div>
 
-        <div className="glass-panel glass-panel-hover rounded-2xl p-5">
+        <div className="glass-panel glass-panel-hover rounded-xl p-5 border-teal-400/25">
           <div className="text-xs font-medium text-zinc-400">
             {t.targetTitle}
           </div>
-          <div className="mt-3 font-mono-tabular text-3xl font-semibold tracking-tight text-zinc-100">
+          <div className="mt-2.5 font-mono-tabular text-3xl font-semibold tracking-tight text-white">
             {targetLeads}
           </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-emerald-400 tabular-nums">
+          <div className="mt-2 flex items-center gap-2 text-xs text-teal-400 tabular-nums">
             <span>{t.bookedLabel}: {bookedCount}</span>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-rose-500/35 bg-rose-500/[0.07] p-5 backdrop-blur-xl transition-all hover:border-rose-500/50">
-          <div className="text-xs font-medium text-rose-300">
+        <div className="rounded-xl border border-rose-500/30 bg-[#141012] p-5 transition-colors hover:border-rose-500/45">
+          <div className="text-xs font-medium text-zinc-400">
             {t.lostTitle}
           </div>
-          <div className="mt-3 font-mono-tabular text-3xl font-semibold tracking-tight text-rose-400">
+          <div className="mt-2.5 font-mono-tabular text-3xl font-semibold tracking-tight text-rose-400">
             {lostClients}
           </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-rose-300/90 tabular-nums">
+          <div className="mt-2 flex items-center gap-2 text-xs text-rose-300/80 tabular-nums">
             <span>{t.lostShareLabel}: {lossShare}%</span>
             <span aria-hidden="true">·</span>
             <span>{t.needsReview}</span>
           </div>
         </div>
 
-        <div className="glass-panel glass-panel-hover rounded-2xl p-5">
+        <div className="glass-panel glass-panel-hover rounded-xl p-5">
           <div className="text-xs font-medium text-zinc-400">
             {t.revenueTitle}
           </div>
-          <div className="mt-3 font-mono-tabular text-3xl font-semibold tracking-tight text-zinc-100">
+          <div className="mt-2.5 font-mono-tabular text-3xl font-semibold tracking-tight text-white">
             {formatCurrencyAmount(lostRevenue, language, displayCurrency)}
           </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
+          <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500 tabular-nums">
             <span>{t.revenueSub}</span>
           </div>
         </div>
