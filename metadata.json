@@ -1,0 +1,6 @@
+{
+  "name": "CallAudit AI",
+  "description": "ИИ-аудитор звонков и переписок для локального бизнеса: оценка администраторов, выявление причин слива клиентов и расчёт упущенной выручки.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

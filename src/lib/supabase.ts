@@ -1,0 +1,199 @@
+import { createClient } from '@supabase/supabase-js';
+import type { AuditRecord, CurrencyCode } from '../types/audit';
+
+const DEFAULT_SUPABASE_URL = 'https://ylfqcpciypgfmtdodfck.supabase.co/rest/v1/';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Lzhc7syuigeytnHSxOEB7A_aGZHXxyW';
+
+function readEnv(key: string): string | undefined {
+  if (typeof import.meta !== 'undefined' && import.meta.env) {
+    const viteVal = (import.meta.env as Record<string, string | undefined>)[key];
+    if (viteVal) return viteVal;
+  }
+  if (typeof process !== 'undefined' && process.env) {
+    return process.env[key];
+  }
+  return undefined;
+}
+
+export function normalizeSupabaseBaseUrl(rawUrl: string): string {
+  return rawUrl.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
+}
+
+const resolvedSupabaseUrl = normalizeSupabaseBaseUrl(
+  readEnv('NEXT_PUBLIC_SUPABASE_URL') ||
+    readEnv('SUPABASE_URL') ||
+    DEFAULT_SUPABASE_URL
+);
+
+const resolvedSupabaseAnonKey = (
+  readEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY') ||
+  readEnv('SUPABASE_ANON_KEY') ||
+  DEFAULT_SUPABASE_ANON_KEY
+).trim();
+
+export const supabase = createClient(resolvedSupabaseUrl, resolvedSupabaseAnonKey);
+
+export interface SupabaseCallRow {
+  id?: string | number;
+  created_at?: string;
+  company_name: string;
+  phone: string | null;
+  score: number;
+  is_booked: boolean;
+  lost_revenue: number;
+  currency: string;
+  summary: string;
+  mistakes: string[] | string | null;
+  telegram_sent: boolean;
+}
+
+export function normalizeCurrencyCode(raw: unknown): CurrencyCode {
+  const val = String(raw || '').toUpperCase();
+  if (val === 'AMD' || val === 'RUB' || val === 'USD' || val === 'EUR') {
+    return val;
+  }
+  return 'RUB';
+}
+
+function parseMistakes(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((item) => String(item || '').trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item || '').trim()).filter(Boolean);
+      }
+    } catch {
+      return raw
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+    }
+  }
+  return [];
+}
+
+function formatTimeHHMM(date: Date): string {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function formatDateLabel(date: Date): string {
+  const now = new Date();
+  const isToday =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  if (isToday) return 'Сегодня';
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  return `${dd}.${mm}`;
+}
+
+export function mapCallRowToAuditRecord(
+  row: SupabaseCallRow,
+  indexFallback = 0
+): AuditRecord {
+  const createdDate = row.created_at ? new Date(row.created_at) : new Date();
+  const validDate = Number.isNaN(createdDate.getTime()) ? new Date() : createdDate;
+  const createdAt = validDate.getTime();
+  const isBooked = Boolean(row.is_booked);
+  const mistakes = parseMistakes(row.mistakes);
+  const score = Math.min(10, Math.max(0, Number(row.score) || 0));
+  const lostRevenue = Math.max(0, Number(row.lost_revenue) || 0);
+  const currency = normalizeCurrencyCode(row.currency);
+  const phone = row.phone ? String(row.phone).trim() : '';
+  const summary = String(row.summary || '').trim();
+  const companyName = String(row.company_name || '').trim();
+
+  const leakReason = !isBooked
+    ? mistakes[0] || summary || 'Клиент упущен без записи'
+    : summary || 'Клиент успешно записан';
+
+  return {
+    id:
+      row.id !== undefined && row.id !== null
+        ? `supa-${row.id}`
+        : `supa-${createdAt}-${indexFallback}`,
+    createdAt,
+    timestamp: formatTimeHHMM(validDate),
+    dateLabel: formatDateLabel(validDate),
+    channel: 'Звонок',
+    durationOrLength: phone ? 'Android / Аудио' : 'Аудио',
+    clientName: phone || (companyName ? `${companyName} · Входящий` : 'Входящий звонок'),
+    phone: phone || undefined,
+    companyName: companyName || undefined,
+    serviceRequested: companyName || 'Входящее обращение',
+    adminName: 'Администратор',
+    avgCheck: lostRevenue > 0 ? lostRevenue : 0,
+    currency,
+    isTargetLead: true,
+    isBooked,
+    isLostLead: !isBooked,
+    potentialRevenue: isBooked ? 0 : lostRevenue,
+    score,
+    summary,
+    leakReason,
+    mistakes,
+    strengths: [],
+    compactDialogue: [],
+    telegramSent: Boolean(row.telegram_sent),
+  };
+}
+
+export async function fetchCallsFromSupabase(): Promise<{
+  rows: SupabaseCallRow[];
+  error: string | null;
+}> {
+  const ordered = await supabase
+    .from('calls')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(500);
+
+  if (!ordered.error) {
+    return {
+      rows: (ordered.data as SupabaseCallRow[]) || [],
+      error: null,
+    };
+  }
+
+  // Fallback if the table was created without a created_at column
+  if (
+    ordered.error.message?.toLowerCase().includes('created_at') ||
+    ordered.error.code === '42703'
+  ) {
+    const plain = await supabase.from('calls').select('*').limit(500);
+    if (!plain.error) {
+      const rows = ((plain.data as SupabaseCallRow[]) || []).slice().reverse();
+      return { rows, error: null };
+    }
+    return { rows: [], error: plain.error.message };
+  }
+
+  return { rows: [], error: ordered.error.message };
+}
+
+export async function insertCallToSupabase(
+  row: Omit<SupabaseCallRow, 'id' | 'created_at'>
+): Promise<{ row: SupabaseCallRow | null; error: string | null }> {
+  const { data, error } = await supabase
+    .from('calls')
+    .insert([row])
+    .select('*')
+    .single();
+
+  if (error) {
+    // Retry without .select().single() in case RLS allows insert without returning representation
+    const insertOnly = await supabase.from('calls').insert([row]);
+    if (!insertOnly.error) {
+      return { row: row as SupabaseCallRow, error: null };
+    }
+    return { row: null, error: error.message };
+  }
+
+  return { row: (data as SupabaseCallRow) || (row as SupabaseCallRow), error: null };
+}

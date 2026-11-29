@@ -1,0 +1,1373 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FileDown,
+  Check,
+  Loader2,
+  ListChecks,
+  LayoutDashboard,
+  Settings,
+  Building2,
+  Plus,
+  ClipboardList,
+  Trash2,
+  Clock,
+  RefreshCw,
+  AlertCircle,
+} from 'lucide-react';
+import {
+  fetchCallsFromSupabase,
+  insertCallToSupabase,
+  mapCallRowToAuditRecord,
+  type SupabaseCallRow,
+} from './lib/supabase';
+import { TopBar } from './components/TopBar';
+import { LandingPage } from './components/LandingPage';
+import { KpiSummaryBar } from './components/KpiSummaryBar';
+import { LostRevenueChartWidget } from './components/LostRevenueChartWidget';
+import { UploadAuditPanel, type BatchQueueItem } from './components/UploadAuditPanel';
+import { CallsAuditTable } from './components/CallsAuditTable';
+import { CallDetailDrawer } from './components/CallDetailDrawer';
+import { SystemPromptModal } from './components/SystemPromptModal';
+import { TelegramBotWidget } from './components/TelegramBotWidget';
+import { ChecklistSettingsView } from './components/ChecklistSettingsView';
+import { TelegramSettingsView } from './components/TelegramSettingsView';
+import { ShiftControlView } from './components/ShiftControlView';
+import { DailySummaryModal } from './components/DailySummaryModal';
+import { CompanyProfileModal } from './components/CompanyProfileModal';
+import { exportAuditReportPdf } from './utils/exportPdf';
+import {
+  TRANSLATIONS,
+  formatCurrencyAmount,
+  formatDurationHMS,
+  localizeCompanyName,
+} from './i18n/translations';
+import {
+  DEFAULT_CHECKLIST_RULES,
+  DEFAULT_SYSTEM_PROMPT,
+  INITIAL_COMPANY_PROFILES,
+} from './constants/mockCalls';
+import type {
+  AppLanguage,
+  AppScreen,
+  AuditRecord,
+  ChecklistRule,
+  CompanyProfile,
+  CurrencyCode,
+  DailySummaryReport,
+  ReportLanguage,
+  ShiftHistoryRecord,
+  TelegramAlertMessage,
+  TelegramConfig,
+  WorkspaceTab,
+} from './types/audit';
+
+const WORKSPACE_STORAGE_KEY = 'revcall_saas_workspace_v3';
+const LANGUAGE_STORAGE_KEY = 'revcall_language_v1';
+
+interface PersistedWorkspaceState {
+  profiles: CompanyProfile[];
+  activeCompanyId: string;
+}
+
+function getCurrentTimeHHMM(): string {
+  const now = new Date();
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+function loadSavedLanguage(): AppLanguage {
+  try {
+    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    if (saved === 'en' || saved === 'ru') return saved;
+  } catch {
+    // ignore
+  }
+  return 'ru';
+}
+
+function extractPhoneNumber(text: string): string | null {
+  const match = text.match(/(\+?\d[\d\s\-()]{6,}\d)/);
+  return match ? match[1].trim() : null;
+}
+
+function normalizeCompanyProfile(raw: CompanyProfile): CompanyProfile {
+  return {
+    ...raw,
+    currency: raw.currency || 'RUB',
+    reportLanguage: raw.reportLanguage || 'auto',
+    // Call records are loaded from Supabase rather than localStorage
+    records: [],
+    telegramAlerts: Array.isArray(raw.telegramAlerts) ? raw.telegramAlerts : [],
+    checklistRules: Array.isArray(raw.checklistRules) ? raw.checklistRules : DEFAULT_CHECKLIST_RULES,
+    systemPrompt: raw.systemPrompt || DEFAULT_SYSTEM_PROMPT,
+    telegramConfig: raw.telegramConfig || { botToken: '', chatId: '' },
+    activeShift: raw.activeShift ?? null,
+    shiftHistory: Array.isArray(raw.shiftHistory) ? raw.shiftHistory : [],
+  };
+}
+
+function loadWorkspaceState(): PersistedWorkspaceState {
+  try {
+    const raw = localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as PersistedWorkspaceState;
+      if (Array.isArray(parsed?.profiles) && parsed.profiles.length > 0) {
+        const normalized = parsed.profiles.map(normalizeCompanyProfile);
+        const hasActive = normalized.some((p) => p.id === parsed.activeCompanyId);
+        return {
+          profiles: normalized,
+          activeCompanyId: hasActive ? parsed.activeCompanyId : normalized[0].id,
+        };
+      }
+    }
+  } catch {
+    // fallback to clean initial state
+  }
+  return {
+    profiles: INITIAL_COMPANY_PROFILES,
+    activeCompanyId: INITIAL_COMPANY_PROFILES[0].id,
+  };
+}
+
+export default function App() {
+  const [language, setLanguage] = useState<AppLanguage>(() => loadSavedLanguage());
+  const [initialState] = useState<PersistedWorkspaceState>(() => loadWorkspaceState());
+  const [activeScreen, setActiveScreen] = useState<AppScreen>('landing');
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('dashboard');
+  const [profiles, setProfiles] = useState<CompanyProfile[]>(initialState.profiles);
+  const [activeCompanyId, setActiveCompanyId] = useState<string>(initialState.activeCompanyId);
+
+  const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
+  const [isPromptModalOpen, setIsPromptModalOpen] = useState<boolean>(false);
+  const [isCompanyModalOpen, setIsCompanyModalOpen] = useState<boolean>(false);
+  const [isAuditing, setIsAuditing] = useState<boolean>(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const [pdfExportedOk, setPdfExportedOk] = useState<boolean>(false);
+
+  const [isSummaryModalOpen, setIsSummaryModalOpen] = useState<boolean>(false);
+  const [isGeneratingSummary, setIsGeneratingSummary] = useState<boolean>(false);
+  const [dailySummary, setDailySummary] = useState<DailySummaryReport | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+
+  const [cloudRows, setCloudRows] = useState<SupabaseCallRow[]>([]);
+  const [isSyncingCalls, setIsSyncingCalls] = useState<boolean>(false);
+  const [supabaseError, setSupabaseError] = useState<string | null>(null);
+  const [sessionRichRecords, setSessionRichRecords] = useState<Record<string, AuditRecord>>({});
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const td = TRANSLATIONS[language].dashboard;
+  const tf = TRANSLATIONS[language].footer;
+
+  const syncCallsFromSupabase = useCallback(async () => {
+    setIsSyncingCalls(true);
+    const { rows, error } = await fetchCallsFromSupabase();
+    if (error) {
+      setSupabaseError(error);
+    } else {
+      setSupabaseError(null);
+      setCloudRows(rows);
+    }
+    setIsSyncingCalls(false);
+  }, []);
+
+  useEffect(() => {
+    syncCallsFromSupabase();
+  }, [syncCallsFromSupabase]);
+
+  useEffect(() => {
+    if (activeScreen !== 'dashboard') return;
+    const interval = window.setInterval(() => {
+      syncCallsFromSupabase();
+    }, 20000);
+    const onFocus = () => {
+      syncCallsFromSupabase();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [activeScreen, syncCallsFromSupabase]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+      document.documentElement.lang = language;
+    } catch {
+      // ignore
+    }
+  }, [language]);
+
+  useEffect(() => {
+    try {
+      // Strip call records from localStorage; calls are persisted in Supabase
+      const payload: PersistedWorkspaceState = {
+        profiles: profiles.map((p) => ({ ...p, records: [] })),
+        activeCompanyId,
+      };
+      localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore
+    }
+  }, [profiles, activeCompanyId]);
+
+  const activeCompany = useMemo(
+    () => profiles.find((p) => p.id === activeCompanyId) || profiles[0],
+    [profiles, activeCompanyId]
+  );
+
+  const syncTelegramRuntimeConfig = useCallback(
+    async (company: CompanyProfile) => {
+      try {
+        await fetch('/api/telegram/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            companyName: company.name,
+            botToken: company.telegramConfig.botToken,
+            chatId: company.telegramConfig.chatId,
+            currency: company.currency,
+            reportLanguage: company.reportLanguage || 'auto',
+            language,
+            avgCheck: company.avgCheck,
+          }),
+        });
+      } catch {
+        // ignore transient sync errors
+      }
+    },
+    [language]
+  );
+
+  useEffect(() => {
+    syncTelegramRuntimeConfig(activeCompany);
+  }, [activeCompany, syncTelegramRuntimeConfig]);
+
+  const activeRecords = useMemo<AuditRecord[]>(() => {
+    const isDefaultSingleWorkspace =
+      profiles.length === 1 && activeCompany.name === 'Основной филиал';
+    const targetName = activeCompany.name.trim().toLowerCase();
+
+    const matchedRows = isDefaultSingleWorkspace
+      ? cloudRows
+      : cloudRows.filter(
+          (row) => (row.company_name || '').trim().toLowerCase() === targetName
+        );
+
+    return matchedRows.map((row, idx) => {
+      const mapped = mapCallRowToAuditRecord(row, idx);
+      const rich = sessionRichRecords[mapped.id];
+      return rich ? { ...mapped, ...rich, id: mapped.id } : mapped;
+    });
+  }, [cloudRows, profiles.length, activeCompany.name, sessionRichRecords]);
+
+  const localizedActiveCompanyName = useMemo(
+    () => localizeCompanyName(activeCompany, language),
+    [activeCompany, language]
+  );
+
+  const updateActiveCompany = (updater: (company: CompanyProfile) => CompanyProfile) => {
+    setProfiles((prev) =>
+      prev.map((company) => (company.id === activeCompany.id ? updater(company) : company))
+    );
+  };
+
+  const selectedRecord = useMemo(
+    () => activeRecords.find((r) => r.id === selectedRecordId) || null,
+    [activeRecords, selectedRecordId]
+  );
+
+  const activeChecklistCount = useMemo(
+    () => activeCompany.checklistRules.filter((r) => r.enabled).length,
+    [activeCompany.checklistRules]
+  );
+
+  const isBotConfigured = Boolean(
+    activeCompany.telegramConfig?.botToken.trim() &&
+      activeCompany.telegramConfig?.chatId.trim()
+  );
+
+  const sendToTelegramBotApi = async (
+    tgConfig: TelegramConfig,
+    text: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const botToken = tgConfig.botToken.trim();
+    const chatId = tgConfig.chatId.trim();
+    if (!botToken || !chatId) {
+      return { ok: false, error: 'Missing Telegram Bot Token or Chat ID.' };
+    }
+    try {
+      const resp = await fetch('/api/telegram/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ botToken, chatId, text }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        return { ok: false, error: data.error || 'Telegram API error.' };
+      }
+      return { ok: true };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Telegram network error.',
+      };
+    }
+  };
+
+  const scrollToSection = (sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleNewAuditClick = () => {
+    setActiveScreen('dashboard');
+    setActiveTab('dashboard');
+    setTimeout(() => scrollToSection('audit-upload'), 40);
+  };
+
+  const processSingleAudit = async (params: {
+    audioFile: File | null;
+    transcriptText: string;
+    avgCheck: number;
+    currency: CurrencyCode;
+    companySnapshot: CompanyProfile;
+  }): Promise<AuditRecord> => {
+    const reportLang = params.companySnapshot.reportLanguage || 'auto';
+    let response: Response;
+
+    if (params.audioFile) {
+      const formData = new FormData();
+      formData.append('audioFile', params.audioFile);
+      formData.append('avgCheck', String(params.avgCheck));
+      formData.append('currency', params.currency);
+      formData.append('language', language);
+      formData.append('reportLanguage', reportLang);
+      formData.append('customSystemPrompt', params.companySnapshot.systemPrompt);
+      formData.append(
+        'checklistRules',
+        JSON.stringify(params.companySnapshot.checklistRules)
+      );
+
+      response = await fetch('/api/audit', {
+        method: 'POST',
+        body: formData,
+      });
+    } else {
+      response = await fetch('/api/audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transcriptText: params.transcriptText,
+          avgCheck: params.avgCheck,
+          currency: params.currency,
+          language,
+          reportLanguage: reportLang,
+          customSystemPrompt: params.companySnapshot.systemPrompt,
+          checklistRules: params.companySnapshot.checklistRules,
+        }),
+      });
+    }
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || 'Audit failed.');
+    }
+
+    const audited = data.audit;
+    const nowMs = Date.now();
+    const nowTime = getCurrentTimeHHMM();
+    const isTargetLead = Boolean(audited.isTargetLead);
+    const isBooked =
+      audited.isBooked !== undefined
+        ? Boolean(audited.isBooked)
+        : !Boolean(audited.isLostLead);
+    const isLostLead = isTargetLead && !isBooked ? true : Boolean(audited.isLostLead);
+
+    const extractedPhone =
+      extractPhoneNumber(data.transcript || params.transcriptText || '') || null;
+
+    const newRecord: AuditRecord = {
+      id: `call-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: nowMs,
+      timestamp: nowTime,
+      dateLabel: 'Сегодня',
+      channel: audited.channel === 'Звонок' ? 'Звонок' : 'Переписка',
+      durationOrLength:
+        audited.durationOrLength || (params.audioFile ? 'Аудио' : 'Диалог'),
+      clientName: audited.clientName || (language === 'en' ? 'New Inquiry' : 'Новое обращение'),
+      phone: extractedPhone || undefined,
+      companyName: params.companySnapshot.name,
+      serviceRequested: audited.serviceRequested || (language === 'en' ? 'Consultation' : 'Консультация'),
+      adminName:
+        audited.adminName ||
+        params.companySnapshot.activeShift?.adminName ||
+        (language === 'en' ? 'Admin' : 'Администратор'),
+      avgCheck: params.avgCheck,
+      currency: params.currency,
+      isTargetLead,
+      isBooked,
+      isLostLead,
+      potentialRevenue: Number(audited.potentialRevenue) || 0,
+      score: Number(audited.score) || 5,
+      summary: audited.summary || '',
+      leakReason: audited.leakReason || '',
+      mistakes: Array.isArray(audited.mistakes) ? audited.mistakes : [],
+      strengths: Array.isArray(audited.strengths) ? audited.strengths : [],
+      compactDialogue: Array.isArray(audited.compactDialogue)
+        ? audited.compactDialogue
+        : [],
+      rawTranscript: data.transcript,
+      telegramDraft: audited.telegramDraft || undefined,
+    };
+
+    updateActiveCompany((company) => ({
+      ...company,
+      avgCheck: params.avgCheck,
+      currency: params.currency,
+    }));
+
+    let telegramSent = false;
+
+    if ((newRecord.isTargetLead && !newRecord.isBooked) || newRecord.score < 6) {
+      const companyDisplayName = localizeCompanyName(params.companySnapshot, language);
+      const formattedLoss = formatCurrencyAmount(newRecord.potentialRevenue, language, params.currency);
+      const alertText =
+        newRecord.telegramDraft ||
+        `RevCall · ${companyDisplayName}\n${
+          language === 'en' ? 'Alert: Lost Lead' : 'Тревога: упущен клиент'
+        }\n${newRecord.clientName} — ${newRecord.serviceRequested}\n${
+          language === 'en' ? 'Score' : 'Оценка'
+        }: ${newRecord.score}/10 · -${formattedLoss}\n${newRecord.leakReason}`;
+
+      let deliveryStatus: TelegramAlertMessage['deliveryStatus'] = 'preview';
+      let deliveryError: string | undefined;
+
+      if (
+        newRecord.isTargetLead &&
+        !newRecord.isBooked &&
+        params.companySnapshot.telegramConfig.botToken.trim() &&
+        params.companySnapshot.telegramConfig.chatId.trim()
+      ) {
+        const tgRes = await sendToTelegramBotApi(
+          params.companySnapshot.telegramConfig,
+          alertText
+        );
+        deliveryStatus = tgRes.ok ? 'sent' : 'error';
+        deliveryError = tgRes.error;
+        telegramSent = tgRes.ok;
+      }
+
+      const newAlert: TelegramAlertMessage = {
+        id: `tg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        recordId: newRecord.id,
+        timestamp: nowTime,
+        title: `${
+          !newRecord.isBooked
+            ? language === 'en'
+              ? 'Lost Client'
+              : 'Упущен клиент'
+            : language === 'en'
+            ? 'Low Score'
+            : 'Низкая оценка'
+        } · ${newRecord.clientName.split('·')[0].trim()}`,
+        text: alertText,
+        potentialRevenue: newRecord.potentialRevenue,
+        currency: params.currency,
+        score: newRecord.score,
+        isNew: true,
+        deliveryStatus,
+        deliveryError,
+      };
+
+      updateActiveCompany((company) => ({
+        ...company,
+        telegramAlerts: [
+          newAlert,
+          ...company.telegramAlerts.map((item) => ({ ...item, isNew: false })),
+        ],
+      }));
+    }
+
+    const supaResult = await insertCallToSupabase({
+      company_name: params.companySnapshot.name,
+      phone: extractedPhone,
+      score: Math.min(10, Math.max(1, Math.round(newRecord.score))),
+      is_booked: newRecord.isBooked,
+      lost_revenue: Math.round(newRecord.potentialRevenue),
+      currency: params.currency,
+      summary: newRecord.summary || newRecord.leakReason,
+      mistakes: newRecord.mistakes,
+      telegram_sent: telegramSent,
+    });
+
+    if (supaResult.error) {
+      setSupabaseError(supaResult.error);
+      return newRecord;
+    }
+
+    setSupabaseError(null);
+    const savedRow: SupabaseCallRow = supaResult.row || {
+      created_at: new Date(nowMs).toISOString(),
+      company_name: params.companySnapshot.name,
+      phone: extractedPhone,
+      score: Math.min(10, Math.max(1, Math.round(newRecord.score))),
+      is_booked: newRecord.isBooked,
+      lost_revenue: Math.round(newRecord.potentialRevenue),
+      currency: params.currency,
+      summary: newRecord.summary || newRecord.leakReason,
+      mistakes: newRecord.mistakes,
+      telegram_sent: telegramSent,
+    };
+
+    const mappedSaved = mapCallRowToAuditRecord(savedRow);
+    const mergedRecord: AuditRecord = {
+      ...newRecord,
+      id: mappedSaved.id,
+      telegramSent,
+    };
+
+    setSessionRichRecords((prev) => ({
+      ...prev,
+      [mappedSaved.id]: mergedRecord,
+    }));
+    setCloudRows((prev) => [savedRow, ...prev]);
+
+    return mergedRecord;
+  };
+
+  const handleBatchAudioSubmit = async (payload: {
+    files: File[];
+    avgCheck: number;
+    currency: CurrencyCode;
+    onItemProgress: (index: number, status: BatchQueueItem['status'], error?: string) => void;
+  }) => {
+    setIsAuditing(true);
+    setAuditError(null);
+    const snapshot = activeCompany;
+    let lastSuccessfulRecord: AuditRecord | null = null;
+    let errorCount = 0;
+
+    for (let i = 0; i < payload.files.length; i++) {
+      payload.onItemProgress(i, 'processing');
+      try {
+        const rec = await processSingleAudit({
+          audioFile: payload.files[i],
+          transcriptText: '',
+          avgCheck: payload.avgCheck,
+          currency: payload.currency,
+          companySnapshot: snapshot,
+        });
+        lastSuccessfulRecord = rec;
+        payload.onItemProgress(i, 'done');
+      } catch (err: unknown) {
+        errorCount += 1;
+        const msg = err instanceof Error ? err.message : 'File audit error';
+        payload.onItemProgress(i, 'error', msg);
+      }
+    }
+
+    if (payload.files.length === 1 && lastSuccessfulRecord) {
+      setSelectedRecordId(lastSuccessfulRecord.id);
+    } else if (errorCount > 0 && errorCount === payload.files.length) {
+      setAuditError(
+        language === 'en'
+          ? 'Could not process the uploaded audio files.'
+          : 'Не удалось обработать загруженные файлы. Проверьте формат аудио и настройки сервера.'
+      );
+    }
+    setIsAuditing(false);
+  };
+
+  const handleTextAuditSubmit = async (payload: {
+    transcriptText: string;
+    avgCheck: number;
+    currency: CurrencyCode;
+  }) => {
+    setIsAuditing(true);
+    setAuditError(null);
+    try {
+      const rec = await processSingleAudit({
+        audioFile: null,
+        transcriptText: payload.transcriptText,
+        avgCheck: payload.avgCheck,
+        currency: payload.currency,
+        companySnapshot: activeCompany,
+      });
+      setSelectedRecordId(rec.id);
+    } catch (err: unknown) {
+      setAuditError(
+        err instanceof Error ? err.message : 'Server error.'
+      );
+    } finally {
+      setIsAuditing(false);
+    }
+  };
+
+  const handleTelegramGenerated = (recordId: string, telegramText: string) => {
+    const targetRecord = activeRecords.find((r) => r.id === recordId);
+    if (targetRecord) {
+      setSessionRichRecords((prev) => ({
+        ...prev,
+        [recordId]: { ...targetRecord, telegramDraft: telegramText },
+      }));
+    }
+    updateActiveCompany((company) => {
+      if (!targetRecord) {
+        return company;
+      }
+
+      const existingIdx = company.telegramAlerts.findIndex((a) => a.recordId === recordId);
+      const updatedAlert: TelegramAlertMessage = {
+        id: existingIdx >= 0 ? company.telegramAlerts[existingIdx].id : `tg-${Date.now()}`,
+        recordId,
+        timestamp: targetRecord.timestamp,
+        title: `${
+          targetRecord.isLostLead
+            ? language === 'en'
+              ? 'Lost Client'
+              : 'Упущен клиент'
+            : language === 'en'
+            ? 'Call Review'
+            : 'Разбор обращения'
+        } · ${targetRecord.clientName.split('·')[0].trim()}`,
+        text: telegramText,
+        potentialRevenue: targetRecord.potentialRevenue,
+        currency: targetRecord.currency || company.currency,
+        score: targetRecord.score,
+        isNew: true,
+        deliveryStatus: 'preview',
+      };
+      const rest = company.telegramAlerts
+        .filter((a) => a.recordId !== recordId)
+        .map((item) => ({ ...item, isNew: false }));
+
+      return {
+        ...company,
+        telegramAlerts: [updatedAlert, ...rest],
+      };
+    });
+  };
+
+  const handleGenerateDailySummary = async () => {
+    setIsSummaryModalOpen(true);
+    setIsGeneratingSummary(true);
+    setSummaryError(null);
+    setDailySummary(null);
+
+    try {
+      const response = await fetch('/api/daily-summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyName: localizedActiveCompanyName,
+          currency: activeCompany.currency,
+          language,
+          reportLanguage: activeCompany.reportLanguage || 'auto',
+          records: activeRecords,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Summary error.');
+      }
+      setDailySummary(data.summary);
+    } catch (err: unknown) {
+      setSummaryError(
+        err instanceof Error ? err.message : 'Summary generation failed.'
+      );
+    } finally {
+      setIsGeneratingSummary(false);
+    }
+  };
+
+  const handleSendDailySummaryToTelegram = async (
+    text: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const nowTime = getCurrentTimeHHMM();
+    let deliveryStatus: TelegramAlertMessage['deliveryStatus'] = 'preview';
+
+    if (isBotConfigured) {
+      const res = await sendToTelegramBotApi(activeCompany.telegramConfig, text);
+      if (!res.ok) return res;
+      deliveryStatus = 'sent';
+    }
+
+    const summaryAlert: TelegramAlertMessage = {
+      id: `tg-summary-${Date.now()}`,
+      recordId: '',
+      timestamp: nowTime,
+      title: `${language === 'en' ? 'Daily Summary' : 'Итоги дня'} · ${localizedActiveCompanyName}`,
+      text,
+      potentialRevenue: dailySummary?.totalLostRevenue || 0,
+      currency: dailySummary?.currency || activeCompany.currency,
+      score: dailySummary?.averageScore || 0,
+      isNew: true,
+      deliveryStatus,
+    };
+
+    updateActiveCompany((company) => ({
+      ...company,
+      telegramAlerts: [
+        summaryAlert,
+        ...company.telegramAlerts.map((a) => ({ ...a, isNew: false })),
+      ],
+    }));
+
+    return { ok: true };
+  };
+
+  const handleStartShift = (companyName: string, adminName: string) => {
+    updateActiveCompany((company) => ({
+      ...company,
+      name: companyName,
+      activeShift: {
+        id: `shift-${Date.now()}`,
+        companyName,
+        startedAt: Date.now(),
+        adminName,
+      },
+    }));
+  };
+
+  const handleUpdateShiftAdmin = (adminName: string) => {
+    updateActiveCompany((company) => {
+      if (!company.activeShift) return company;
+      return {
+        ...company,
+        activeShift: {
+          ...company.activeShift,
+          adminName,
+        },
+      };
+    });
+  };
+
+  const handleEndShift = async (): Promise<{
+    ok: boolean;
+    telegramSent: boolean;
+    telegramError?: string;
+  }> => {
+    const currentShift = activeCompany.activeShift;
+    if (!currentShift) {
+      return { ok: false, telegramSent: false };
+    }
+
+    const endedAt = Date.now();
+    const durationSeconds = Math.max(
+      1,
+      Math.floor((endedAt - currentShift.startedAt) / 1000)
+    );
+
+    const shiftRecords = activeRecords.filter(
+      (r) => (r.createdAt ?? currentShift.startedAt) >= currentShift.startedAt
+    );
+
+    const totalCalls = shiftRecords.length;
+    const targetLeads = shiftRecords.filter((r) => r.isTargetLead).length;
+    const lostLeads = shiftRecords.filter((r) => r.isTargetLead && r.isLostLead).length;
+    const totalLostRevenue = shiftRecords.reduce(
+      (sum, r) => sum + (r.isTargetLead && r.isLostLead ? r.potentialRevenue : 0),
+      0
+    );
+    const averageScore =
+      totalCalls > 0
+        ? Math.round(
+            (shiftRecords.reduce((sum, r) => sum + r.score, 0) / totalCalls) * 10
+          ) / 10
+        : 0;
+
+    const currency = activeCompany.currency;
+    const formattedLoss = formatCurrencyAmount(totalLostRevenue, language, currency);
+    const durationFormatted = formatDurationHMS(durationSeconds);
+
+    const outLang: 'ru' | 'en' | 'hy' =
+      activeCompany.reportLanguage === 'auto'
+        ? language
+        : activeCompany.reportLanguage;
+
+    const shiftCompanyName = currentShift.companyName || localizedActiveCompanyName;
+    const shiftReportText =
+      outLang === 'en'
+        ? `RevCall · Shift Completed (${shiftCompanyName})\nAdmin: ${currentShift.adminName}\nDuration: ${durationFormatted}\nInquiries: ${totalCalls} (Lost leads: ${lostLeads})\nAverage Score: ${averageScore > 0 ? `${averageScore}/10` : '—'}\nShift Lost Revenue: ${formattedLoss}`
+        : outLang === 'hy'
+        ? `RevCall · Հերթափոխն ավարտված է (${shiftCompanyName})\nԱդմինիստրատոր՝ ${currentShift.adminName}\nՏևողություն՝ ${durationFormatted}\nԴիմումներ՝ ${totalCalls} (Կորցրած լիդեր՝ ${lostLeads})\nՄիջին գնահատական՝ ${averageScore > 0 ? `${averageScore}/10` : '—'}\nԿորցրած հասույթ՝ ${formattedLoss}`
+        : `RevCall · Смена завершена (${shiftCompanyName})\nАдминистратор: ${currentShift.adminName}\nДлительность: ${durationFormatted}\nОбращений за смену: ${totalCalls} (Упущено лидов: ${lostLeads})\nСредняя оценка: ${averageScore > 0 ? `${averageScore}/10` : '—'}\nПотери за смену: ${formattedLoss}`;
+
+    let telegramSent = false;
+    let telegramError: string | undefined;
+
+    if (isBotConfigured) {
+      const tgRes = await sendToTelegramBotApi(
+        activeCompany.telegramConfig,
+        shiftReportText
+      );
+      telegramSent = tgRes.ok;
+      telegramError = tgRes.error;
+    }
+
+    const historyEntry: ShiftHistoryRecord = {
+      id: currentShift.id,
+      companyName: shiftCompanyName,
+      adminName: currentShift.adminName,
+      startedAt: currentShift.startedAt,
+      endedAt,
+      durationSeconds,
+      totalCalls,
+      targetLeads,
+      lostLeads,
+      averageScore,
+      totalLostRevenue,
+      currency,
+      telegramSent,
+      telegramError,
+    };
+
+    const shiftAlert: TelegramAlertMessage = {
+      id: `tg-shift-${endedAt}`,
+      recordId: '',
+      timestamp: getCurrentTimeHHMM(),
+      title: `${
+        language === 'en' ? 'Shift Report' : 'Итоги смены'
+      } · ${currentShift.adminName}`,
+      text: shiftReportText,
+      potentialRevenue: totalLostRevenue,
+      currency,
+      score: averageScore,
+      isNew: true,
+      deliveryStatus: telegramSent ? 'sent' : telegramError ? 'error' : 'preview',
+      deliveryError: telegramError,
+    };
+
+    updateActiveCompany((company) => ({
+      ...company,
+      activeShift: null,
+      shiftHistory: [historyEntry, ...company.shiftHistory],
+      telegramAlerts: [
+        shiftAlert,
+        ...company.telegramAlerts.map((a) => ({ ...a, isNew: false })),
+      ],
+    }));
+
+    return { ok: true, telegramSent, telegramError };
+  };
+
+  const handleExportPdf = async () => {
+    setIsExportingPdf(true);
+    setPdfExportedOk(false);
+    try {
+      await exportAuditReportPdf(
+        activeRecords,
+        activeCompany.checklistRules,
+        language,
+        activeCompany.currency
+      );
+      setPdfExportedOk(true);
+      setTimeout(() => setPdfExportedOk(false), 3000);
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const handleCreateCompanyProfile = (
+    name: string,
+    avgCheck: number,
+    currency: CurrencyCode
+  ) => {
+    const newProfile: CompanyProfile = {
+      id: `company-${Date.now()}`,
+      name,
+      avgCheck,
+      currency,
+      reportLanguage: activeCompany.reportLanguage || 'auto',
+      records: [],
+      telegramAlerts: [],
+      checklistRules: DEFAULT_CHECKLIST_RULES,
+      systemPrompt: DEFAULT_SYSTEM_PROMPT,
+      telegramConfig: { ...activeCompany.telegramConfig },
+      activeShift: null,
+      shiftHistory: [],
+    };
+    setProfiles((prev) => [...prev, newProfile]);
+    setActiveCompanyId(newProfile.id);
+    setSelectedRecordId(null);
+    setActiveTab('dashboard');
+  };
+
+  const handleDeleteCurrentCompany = () => {
+    if (profiles.length <= 1) return;
+    const remaining = profiles.filter((p) => p.id !== activeCompany.id);
+    setProfiles(remaining);
+    setActiveCompanyId(remaining[0].id);
+    setSelectedRecordId(null);
+  };
+
+  const handleAddChecklistRule = (rule: Omit<ChecklistRule, 'id'>) => {
+    updateActiveCompany((company) => ({
+      ...company,
+      checklistRules: [...company.checklistRules, { ...rule, id: `rule-${Date.now()}` }],
+    }));
+  };
+
+  const handleToggleChecklistRule = (id: string) => {
+    updateActiveCompany((company) => ({
+      ...company,
+      checklistRules: company.checklistRules.map((r) =>
+        r.id === id ? { ...r, enabled: !r.enabled } : r
+      ),
+    }));
+  };
+
+  const handleToggleChecklistCritical = (id: string) => {
+    updateActiveCompany((company) => ({
+      ...company,
+      checklistRules: company.checklistRules.map((r) =>
+        r.id === id ? { ...r, isCritical: !r.isCritical } : r
+      ),
+    }));
+  };
+
+  const handleUpdateChecklistRuleText = (
+    id: string,
+    title: string,
+    description: string
+  ) => {
+    updateActiveCompany((company) => ({
+      ...company,
+      checklistRules: company.checklistRules.map((r) =>
+        r.id === id ? { ...r, title, description } : r
+      ),
+    }));
+  };
+
+  const handleDeleteChecklistRule = (id: string) => {
+    updateActiveCompany((company) => ({
+      ...company,
+      checklistRules: company.checklistRules.filter((r) => r.id !== id),
+    }));
+  };
+
+  const handleResetChecklistDefaults = () => {
+    updateActiveCompany((company) => ({
+      ...company,
+      checklistRules: DEFAULT_CHECKLIST_RULES,
+    }));
+  };
+
+  return (
+    <div id="top" className="min-h-screen flex flex-col">
+      {/* Header stays strictly outside tab content trees to prevent toggle flicker */}
+      <TopBar
+        language={language}
+        onChangeLanguage={setLanguage}
+        activeScreen={activeScreen}
+        activeTab={activeTab}
+        isShiftActive={Boolean(activeCompany.activeShift)}
+        onSelectScreen={setActiveScreen}
+        onSelectTab={setActiveTab}
+        onNewAuditClick={handleNewAuditClick}
+      />
+
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-6 lg:px-8">
+        {activeScreen === 'landing' ? (
+          <LandingPage
+            language={language}
+            onGoToDashboard={() => {
+              setActiveScreen('dashboard');
+              setActiveTab('dashboard');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        ) : (
+          <div className="space-y-6">
+            {/* Dashboard Header */}
+            <div className="flex flex-col gap-4 border-b border-white/10 pb-5">
+              <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl text-balance">
+                    {td.title}
+                  </h1>
+                  <p className="mt-1 text-sm text-zinc-400">
+                    {td.profileLabel}:{' '}
+                    <span className="font-medium text-zinc-200">{localizedActiveCompanyName}</span>
+                    {' · '}
+                    {td.baseCheck}{' '}
+                    {formatCurrencyAmount(activeCompany.avgCheck, language, activeCompany.currency)}
+                  </p>
+                </div>
+
+                {/* Company Switcher & Export / Summary Controls */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 backdrop-blur-xl">
+                    <Building2 className="h-4 w-4 text-indigo-400 shrink-0" aria-hidden="true" />
+                    <label htmlFor="company-profile-select" className="sr-only">
+                      Company profile
+                    </label>
+                    <select
+                      id="company-profile-select"
+                      value={activeCompany.id}
+                      onChange={(e) => {
+                        setActiveCompanyId(e.target.value);
+                        setSelectedRecordId(null);
+                      }}
+                      className="bg-transparent pr-2 text-xs font-medium text-zinc-100 focus:outline-none cursor-pointer"
+                    >
+                      {profiles.map((p) => (
+                        <option key={p.id} value={p.id} className="bg-zinc-900 text-zinc-100">
+                          {localizeCompanyName(p, language)} ({p.currency})
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsCompanyModalOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-indigo-300 transition-colors hover:bg-white/[0.1] cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>{td.newProfileBtn}</span>
+                    </button>
+
+                    {profiles.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={handleDeleteCurrentCompany}
+                        title={td.deleteProfileTitle}
+                        aria-label={td.deleteProfileTitle}
+                        className="rounded-lg p-1 text-zinc-500 transition-colors hover:text-rose-400 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleGenerateDailySummary}
+                    disabled={activeRecords.length === 0}
+                    className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all hover:bg-indigo-400 disabled:opacity-50 cursor-pointer"
+                  >
+                    <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{td.dailySummaryBtn}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportPdf}
+                    disabled={isExportingPdf || activeRecords.length === 0}
+                    className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/[0.08] disabled:opacity-50 cursor-pointer"
+                  >
+                    {isExportingPdf ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        <span>{td.exportingPdf}</span>
+                      </>
+                    ) : pdfExportedOk ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                        <span>{td.pdfDownloaded}</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileDown className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
+                        <span>{td.exportPdfBtn}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div
+                  role="tablist"
+                  aria-label="Workspace navigation"
+                  className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'dashboard'}
+                    onClick={() => setActiveTab('dashboard')}
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                      activeTab === 'dashboard'
+                        ? 'bg-indigo-500 text-white shadow-[0_0_16px_rgba(99,102,241,0.3)]'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{td.tabDashboard}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'shift'}
+                    onClick={() => setActiveTab('shift')}
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                      activeTab === 'shift'
+                        ? 'bg-indigo-500 text-white shadow-[0_0_16px_rgba(99,102,241,0.3)]'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{td.tabShift}</span>
+                    {activeCompany.activeShift && (
+                      <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'checklist'}
+                    onClick={() => setActiveTab('checklist')}
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
+                      activeTab === 'checklist'
+                        ? 'bg-indigo-500 text-white shadow-[0_0_16px_rgba(99,102,241,0.3)]'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{td.tabChecklist} ({activeChecklistCount})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'settings'}
+                    onClick={() => setActiveTab('settings')}
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                      activeTab === 'settings'
+                        ? 'bg-indigo-500 text-white shadow-[0_0_16px_rgba(99,102,241,0.3)]'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{td.tabSettings}</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
+                  <span>{td.autosaveNote}</span>
+                  <button
+                    type="button"
+                    onClick={syncCallsFromSupabase}
+                    disabled={isSyncingCalls}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/20 hover:text-white disabled:opacity-60 cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 text-indigo-400 ${isSyncingCalls ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span>{isSyncingCalls ? td.syncingCalls : td.syncCallsBtn}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {supabaseError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <span>Supabase: {supabaseError}</span>
+              </div>
+            )}
+
+            {activeTab === 'dashboard' && (
+              <>
+                <KpiSummaryBar
+                  records={activeRecords}
+                  language={language}
+                  defaultCurrency={activeCompany.currency}
+                />
+
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
+                  <div className="xl:col-span-8 space-y-6">
+                    <UploadAuditPanel
+                      language={language}
+                      defaultAvgCheck={activeCompany.avgCheck}
+                      defaultCurrency={activeCompany.currency}
+                      onBatchAudioSubmit={handleBatchAudioSubmit}
+                      onTextSubmit={handleTextAuditSubmit}
+                      isLoading={isAuditing}
+                      errorMessage={auditError}
+                      onClearError={() => setAuditError(null)}
+                      onOpenPromptModal={() => setIsPromptModalOpen(true)}
+                      onOpenChecklistTab={() => setActiveTab('checklist')}
+                      activeChecklistCount={activeChecklistCount}
+                      fileInputRef={fileInputRef}
+                    />
+
+                    <LostRevenueChartWidget
+                      records={activeRecords}
+                      language={language}
+                      defaultCurrency={activeCompany.currency}
+                    />
+
+                    <CallsAuditTable
+                      records={activeRecords}
+                      language={language}
+                      defaultCurrency={activeCompany.currency}
+                      selectedId={selectedRecordId}
+                      onSelectRecord={(record) => setSelectedRecordId(record.id)}
+                    />
+                  </div>
+
+                  <div className="xl:col-span-4 xl:sticky xl:top-24">
+                    <TelegramBotWidget
+                      alerts={activeCompany.telegramAlerts}
+                      language={language}
+                      defaultCurrency={activeCompany.currency}
+                      isBotConfigured={isBotConfigured}
+                      onOpenRecord={(recordId) => setSelectedRecordId(recordId)}
+                      onOpenSettings={() => setActiveTab('settings')}
+                      onClearAlerts={() =>
+                        updateActiveCompany((company) => ({
+                          ...company,
+                          telegramAlerts: [],
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {activeTab === 'shift' && (
+              <ShiftControlView
+                language={language}
+                companyName={localizedActiveCompanyName}
+                currency={activeCompany.currency}
+                activeShift={activeCompany.activeShift}
+                shiftHistory={activeCompany.shiftHistory}
+                records={activeRecords}
+                onStartShift={handleStartShift}
+                onUpdateShiftAdmin={handleUpdateShiftAdmin}
+                onEndShift={handleEndShift}
+                onClearHistory={() =>
+                  updateActiveCompany((company) => ({
+                    ...company,
+                    shiftHistory: [],
+                  }))
+                }
+              />
+            )}
+
+            {activeTab === 'checklist' && (
+              <ChecklistSettingsView
+                rules={activeCompany.checklistRules}
+                language={language}
+                onAddRule={handleAddChecklistRule}
+                onToggleRule={handleToggleChecklistRule}
+                onToggleCritical={handleToggleChecklistCritical}
+                onUpdateRuleText={handleUpdateChecklistRuleText}
+                onDeleteRule={handleDeleteChecklistRule}
+                onResetDefaults={handleResetChecklistDefaults}
+              />
+            )}
+
+            {activeTab === 'settings' && (
+              <TelegramSettingsView
+                companyName={localizedActiveCompanyName}
+                language={language}
+                reportLanguage={activeCompany.reportLanguage || 'auto'}
+                onChangeReportLanguage={(nextReportLang: ReportLanguage) =>
+                  updateActiveCompany((company) => ({
+                    ...company,
+                    reportLanguage: nextReportLang,
+                  }))
+                }
+                config={activeCompany.telegramConfig}
+                onSaveConfig={(nextConfig) => {
+                  const updated = {
+                    ...activeCompany,
+                    telegramConfig: nextConfig,
+                  };
+                  updateActiveCompany((company) => ({
+                    ...company,
+                    telegramConfig: nextConfig,
+                  }));
+                  syncTelegramRuntimeConfig(updated);
+                }}
+              />
+            )}
+          </div>
+        )}
+      </main>
+
+      <footer className="border-t border-white/10 py-6">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-6 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between lg:px-8">
+          <span>{tf.tagline}</span>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveScreen(activeScreen === 'landing' ? 'dashboard' : 'landing');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="text-zinc-400 transition-colors hover:text-zinc-200 cursor-pointer"
+            >
+              {activeScreen === 'landing' ? tf.toDash : tf.toHome}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPromptModalOpen(true)}
+              className="text-zinc-400 transition-colors hover:text-zinc-200 cursor-pointer"
+            >
+              {tf.promptLink}
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <CallDetailDrawer
+        record={selectedRecord}
+        language={language}
+        reportLanguage={activeCompany.reportLanguage || 'auto'}
+        defaultCurrency={activeCompany.currency}
+        onClose={() => setSelectedRecordId(null)}
+        onTelegramGenerated={handleTelegramGenerated}
+      />
+
+      <SystemPromptModal
+        isOpen={isPromptModalOpen}
+        language={language}
+        systemPrompt={activeCompany.systemPrompt}
+        onSave={(nextPrompt) =>
+          updateActiveCompany((company) => ({
+            ...company,
+            systemPrompt: nextPrompt,
+          }))
+        }
+        onClose={() => setIsPromptModalOpen(false)}
+      />
+
+      <DailySummaryModal
+        isOpen={isSummaryModalOpen}
+        language={language}
+        defaultCurrency={activeCompany.currency}
+        companyName={localizedActiveCompanyName}
+        summary={dailySummary}
+        isLoading={isGeneratingSummary}
+        error={summaryError}
+        hasTelegramConfig={isBotConfigured}
+        onSendToTelegram={handleSendDailySummaryToTelegram}
+        onClose={() => setIsSummaryModalOpen(false)}
+      />
+
+      <CompanyProfileModal
+        isOpen={isCompanyModalOpen}
+        language={language}
+        onCreate={handleCreateCompanyProfile}
+        onClose={() => setIsCompanyModalOpen(false)}
+      />
+    </div>
+  );
+}
