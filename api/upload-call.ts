@@ -19,6 +19,13 @@ const SHIFT_ACCESS_KEY = ['Eb8cc', '815'].join('.');
 type CurrencyCode = 'AMD' | 'RUB' | 'USD' | 'EUR';
 type OutputLang = 'ru' | 'en' | 'hy';
 
+interface ChecklistRuleInput {
+  title: string;
+  description?: string;
+  isCritical?: boolean;
+  enabled?: boolean;
+}
+
 const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
   AMD: '֏',
   RUB: '₽',
@@ -27,8 +34,8 @@ const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
 };
 
 const MULTILINGUAL_SYSTEM_PROMPT = `Ты — RevCall, жесткий ИИ-аудитор отдела продаж и ресепшена для локального бизнеса.
-Твоя задача — анализировать записи входящих телефонных звонков и переписок и выявлять потерянную выручку.
-Ты оцениваешь качество работы администратора по шкале от 1 до 10, проверяешь, записался ли клиент (is_booked), оцениваешь сумму упущенной выручки (lost_revenue) и перечисляешь конкретные ошибки администратора (mistakes).`;
+Твоя задача — анализировать записи входящих телефонных звонков и переписки в мессенджерах и соцсетях (Instagram, Telegram, WhatsApp и др.) и выявлять потерянную выручку.
+Ты оцениваешь качество работы администратора по шкале от 1 до 10, проверяешь, является ли клиент целевым (isTargetLead) и записался ли он (is_booked / isBooked), оцениваешь сумму упущенной выручки (lost_revenue / potentialRevenue) и перечисляешь конкретные ошибки администратора (mistakes).`;
 
 function normalizeSupabaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
@@ -46,6 +53,10 @@ const supabase = createClient(
     DEFAULT_SUPABASE_ANON_KEY
   ).trim()
 );
+
+type VercelLikeRequest = IncomingMessage & {
+  body?: unknown;
+};
 
 type VercelLikeResponse = ServerResponse & {
   status?: (code: number) => VercelLikeResponse;
@@ -89,11 +100,13 @@ function constantTimeEquals(a: string, b: string): boolean {
 function verifyUploadApiKey(candidate: string): boolean {
   const trimmed = candidate.trim();
   if (!trimmed) return false;
-  const envKey = (process.env.UPLOAD_API_KEY || '').trim();
-  if (envKey && constantTimeEquals(trimmed, envKey)) {
-    return true;
-  }
-  return constantTimeEquals(trimmed, SHIFT_ACCESS_KEY);
+  const candidates = [
+    (process.env.UPLOAD_API_KEY || '').trim(),
+    (process.env.NEXT_PUBLIC_APP_PASSWORD || '').trim(),
+    SHIFT_ACCESS_KEY,
+  ].filter(Boolean);
+
+  return candidates.some((expected) => constantTimeEquals(trimmed, expected));
 }
 
 function resolveCurrency(raw: unknown): CurrencyCode {
@@ -105,9 +118,21 @@ function resolveCurrency(raw: unknown): CurrencyCode {
 }
 
 function resolveOutputLanguage(rawReportLang: unknown, rawLang: unknown): OutputLang {
-  const val = String(rawReportLang || rawLang || '').toLowerCase();
-  if (val === 'en' || val === 'hy' || val === 'ru') return val;
+  const r = String(rawReportLang || '').toLowerCase();
+  if (r === 'en' || r === 'hy' || r === 'ru') return r;
+  const l = String(rawLang || '').toLowerCase();
+  if (l === 'en' || l === 'hy' || l === 'ru') return l;
   return 'ru';
+}
+
+function getOutputLanguageDirective(lang: OutputLang): string {
+  if (lang === 'en') {
+    return 'CRITICAL OUTPUT LANGUAGE REQUIREMENT: Regardless of whether the source call or chat is in Russian, English, Armenian (including translit/Latin), or mixed code-switching, you MUST write ALL JSON text fields (clientName, serviceRequested, adminName, summary, leakReason, mistakes, strengths, compactDialogue[].text, telegramDraft) in crisp, natural business ENGLISH. Preserve exact people names, phone numbers, and numeric amounts. Keep compactDialogue[].speaker strictly as "Клиент" or "Администратор".';
+  }
+  if (lang === 'hy') {
+    return 'CRITICAL OUTPUT LANGUAGE REQUIREMENT: Անկախ նրանից, թե զանգը կամ նամակագրությունը ռուսերեն, անգլերեն, հայերեն (կամ լատինատառ հայերեն / խառը խոսք) է, պարտադիր գրիր JSON հաշվետվության ԲՈԼՈՐ տեքստային դաշտերը (clientName, serviceRequested, adminName, summary, leakReason, mistakes, strengths, compactDialogue[].text, telegramDraft) մաքուր և գործնական ՀԱՅԵՐԵՆՈՎ (հայկական տառերով): Ճշգրիտ պահպանիր անունները, հեռախոսահամարները և գումարները: compactDialogue[].speaker դաշտը թող խիստ "Клиент" կամ "Администратор" սխեմայի համատեղելիության համար:';
+  }
+  return 'CRITICAL OUTPUT LANGUAGE REQUIREMENT: На каком бы языке ни вёлся исходный разговор или переписка (на русском, английском, армянском, латинице/транслите или в смешанном стиле code-switching), ты ОБЯЗАН писать ВСЕ текстовые поля JSON (clientName, serviceRequested, adminName, summary, leakReason, mistakes, strengths, compactDialogue[].text, telegramDraft) строго на грамотном деловом РУССКОМ языке. Точно сохраняй имена, номера телефонов и денежные суммы. Поле compactDialogue[].speaker оставляй строго "Клиент" или "Администратор".';
 }
 
 function normalizeAudioMimeType(mimetype: string, originalname: string): string {
@@ -161,6 +186,24 @@ function getQueryParam(req: IncomingMessage, key: string): string {
   }
 }
 
+function parseChecklistRules(raw: unknown): ChecklistRuleInput[] {
+  if (!raw) return [];
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (r): r is ChecklistRuleInput => Boolean(r && r.enabled !== false && r.title)
+    );
+  } catch {
+    return [];
+  }
+}
+
+function extractPhoneNumber(text: string): string {
+  const match = text.match(/(\+?\d[\d\s\-()]{6,}\d)/);
+  return match ? match[1].trim() : '';
+}
+
 function parseMultipartForm(
   req: IncomingMessage
 ): Promise<{ fields: Fields; files: Files }> {
@@ -181,8 +224,36 @@ function parseMultipartForm(
   });
 }
 
+async function readJsonBody(req: VercelLikeRequest): Promise<Record<string, unknown>> {
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+    return req.body as Record<string, unknown>;
+  }
+
+  const MAX_JSON_BYTES = 2 * 1024 * 1024;
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
+    totalBytes += buf.length;
+    if (totalBytes > MAX_JSON_BYTES) {
+      throw new Error('JSON payload exceeds 2 MB limit.');
+    }
+    chunks.push(buf);
+  }
+
+  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  if (!raw) return {};
+
+  const parsed = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Request body must be a JSON object.');
+  }
+  return parsed as Record<string, unknown>;
+}
+
 export default async function handler(
-  req: IncomingMessage,
+  req: VercelLikeRequest,
   res: VercelLikeResponse
 ): Promise<void> {
   if (req.method === 'OPTIONS') {
@@ -207,10 +278,68 @@ export default async function handler(
     const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
       ? authHeader.slice(7).trim()
       : '';
-    const headerOrQueryKey = getQueryParam(req, 'api_key') || getHeaderString(req, 'x-api-key') || bearerToken;
+    const headerOrQueryKey =
+      getQueryParam(req, 'api_key') || getHeaderString(req, 'x-api-key') || bearerToken;
     const contentType = getHeaderString(req, 'content-type').toLowerCase();
 
-    if (!contentType.includes('multipart/form-data')) {
+    let providedApiKey = headerOrQueryKey;
+    let companyName = '';
+    let phone = '';
+    let rawTranscriptText = '';
+    let currencyRaw: unknown;
+    let reportLangRaw: unknown;
+    let langRaw: unknown;
+    let avgCheckRaw: unknown;
+    let customSystemPrompt = '';
+    let checklistRules: ChecklistRuleInput[] = [];
+    let botToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    let chatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
+    let uploadedAudio: FormidableFile | null = null;
+
+    if (contentType.includes('multipart/form-data')) {
+      const { fields, files } = await parseMultipartForm(req);
+      uploadedAudio = getUploadedAudioFile(files);
+      if (uploadedAudio?.filepath) {
+        tempFilePath = uploadedAudio.filepath;
+      }
+
+      providedApiKey = getFieldString(fields, 'api_key') || headerOrQueryKey;
+      companyName = getFieldString(fields, 'company_name') || getFieldString(fields, 'companyName');
+      phone = getFieldString(fields, 'phone');
+      rawTranscriptText = getFieldString(fields, 'transcriptText');
+      currencyRaw = getFieldString(fields, 'currency');
+      reportLangRaw = getFieldString(fields, 'reportLanguage');
+      langRaw = getFieldString(fields, 'language');
+      avgCheckRaw = getFieldString(fields, 'avgCheck');
+      customSystemPrompt = getFieldString(fields, 'customSystemPrompt');
+      checklistRules = parseChecklistRules(getFieldString(fields, 'checklistRules'));
+      botToken = getFieldString(fields, 'telegram_bot_token') || botToken;
+      chatId = getFieldString(fields, 'telegram_chat_id') || chatId;
+    } else if (contentType.includes('application/json') || !contentType) {
+      let jsonBody: Record<string, unknown>;
+      try {
+        jsonBody = await readJsonBody(req);
+      } catch (err: unknown) {
+        sendJson(res, 400, {
+          success: false,
+          error: err instanceof Error ? err.message : 'Invalid JSON request body.',
+        });
+        return;
+      }
+
+      providedApiKey = String(jsonBody.api_key || '').trim() || headerOrQueryKey;
+      companyName = String(jsonBody.company_name || jsonBody.companyName || '').trim();
+      phone = String(jsonBody.phone || '').trim();
+      rawTranscriptText = String(jsonBody.transcriptText || '').trim();
+      currencyRaw = jsonBody.currency;
+      reportLangRaw = jsonBody.reportLanguage;
+      langRaw = jsonBody.language;
+      avgCheckRaw = jsonBody.avgCheck;
+      customSystemPrompt = String(jsonBody.customSystemPrompt || '').trim();
+      checklistRules = parseChecklistRules(jsonBody.checklistRules);
+      botToken = String(jsonBody.telegram_bot_token || '').trim() || botToken;
+      chatId = String(jsonBody.telegram_chat_id || '').trim() || chatId;
+    } else {
       if (!verifyUploadApiKey(headerOrQueryKey)) {
         sendJson(res, 401, {
           success: false,
@@ -220,18 +349,11 @@ export default async function handler(
       }
       sendJson(res, 400, {
         success: false,
-        error: 'Content-Type must be multipart/form-data with audio, company_name, and api_key.',
+        error:
+          'Content-Type must be multipart/form-data (audio) or application/json (transcriptText).',
       });
       return;
     }
-
-    const { fields, files } = await parseMultipartForm(req);
-    const uploadedAudio = getUploadedAudioFile(files);
-    if (uploadedAudio?.filepath) {
-      tempFilePath = uploadedAudio.filepath;
-    }
-
-    const providedApiKey = getFieldString(fields, 'api_key') || headerOrQueryKey;
 
     if (!verifyUploadApiKey(providedApiKey)) {
       sendJson(res, 401, {
@@ -249,9 +371,6 @@ export default async function handler(
       return;
     }
 
-    const companyName = getFieldString(fields, 'company_name');
-    const phone = getFieldString(fields, 'phone');
-
     if (!companyName || companyName.length < 2) {
       sendJson(res, 400, {
         success: false,
@@ -260,36 +379,23 @@ export default async function handler(
       return;
     }
 
-    if (!uploadedAudio || !uploadedAudio.filepath) {
+    const hasAudio = Boolean(uploadedAudio && uploadedAudio.filepath);
+    const hasText = rawTranscriptText.length >= 15;
+
+    if (!hasAudio && !hasText) {
       sendJson(res, 400, {
         success: false,
-        error: 'audio file is required in multipart/form-data.',
+        error: uploadedAudio
+          ? 'Uploaded audio file is invalid or empty.'
+          : 'Provide an audio file (multipart/form-data) or transcriptText of at least 15 characters (application/json).',
       });
       return;
     }
 
-    const audioBuffer = await fs.readFile(uploadedAudio.filepath);
-    if (!audioBuffer || audioBuffer.length === 0) {
-      sendJson(res, 400, {
-        success: false,
-        error: 'Uploaded audio file is empty.',
-      });
-      return;
-    }
-
-    const currency = resolveCurrency(getFieldString(fields, 'currency'));
+    const currency = resolveCurrency(currencyRaw);
     const currencySymbol = CURRENCY_SYMBOLS[currency];
-    const outputLanguage = resolveOutputLanguage(
-      getFieldString(fields, 'reportLanguage'),
-      getFieldString(fields, 'language')
-    );
-    const avgCheck = Math.max(1, Number(getFieldString(fields, 'avgCheck')) || 15000);
-
-    const base64Audio = audioBuffer.toString('base64');
-    const mimeType = normalizeAudioMimeType(
-      uploadedAudio.mimetype || '',
-      uploadedAudio.originalFilename || ''
-    );
+    const outputLanguage = resolveOutputLanguage(reportLangRaw, langRaw);
+    const avgCheck = Math.max(1, Number(avgCheckRaw) || 15000);
 
     const ai = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY,
@@ -303,50 +409,162 @@ export default async function handler(
     const uploadAuditSchema = {
       type: Type.OBJECT,
       properties: {
-        score: {
-          type: Type.INTEGER,
-          description: 'Admin quality score from 1 to 10.',
+        clientName: {
+          type: Type.STRING,
+          description: 'Client name and brief inquiry context (e.g. Alex P. or Armen M.).',
+        },
+        channel: {
+          type: Type.STRING,
+          description: 'Strictly "Звонок" or "Переписка".',
+        },
+        durationOrLength: {
+          type: Type.STRING,
+          description: 'Call duration (e.g. "02:35") or chat length (e.g. "9 сообщ.").',
+        },
+        serviceRequested: {
+          type: Type.STRING,
+          description: 'Short name of the requested service or product.',
+        },
+        adminName: {
+          type: Type.STRING,
+          description: 'Admin/manager name from the conversation, or "Администратор"/"Admin".',
+        },
+        isTargetLead: {
+          type: Type.BOOLEAN,
+          description: 'Whether the inquiry is a qualified target lead.',
         },
         is_booked: {
           type: Type.BOOLEAN,
           description:
             'True if the client booked an appointment/service or left confirmed booking details; false if lost.',
         },
+        isLostLead: {
+          type: Type.BOOLEAN,
+          description: 'True if a qualified lead was lost without booking.',
+        },
         lost_revenue: {
           type: Type.INTEGER,
-          description: `Estimated lost revenue in ${currency} (0 if is_booked is true).`,
+          description: `Estimated lost revenue in ${currency} (0 if is_booked is true or non-target).`,
+        },
+        score: {
+          type: Type.INTEGER,
+          description: 'Admin quality score from 1 to 10.',
         },
         summary: {
           type: Type.STRING,
-          description: 'Concise 1-2 sentence audit summary of the call.',
+          description: 'Concise 1-2 sentence audit summary.',
+        },
+        leakReason: {
+          type: Type.STRING,
+          description: 'Specific reason the lead leaked, or positive booking outcome.',
         },
         mistakes: {
           type: Type.ARRAY,
           items: { type: Type.STRING },
           description: 'Concrete mistakes made by the administrator (empty array if none).',
         },
+        strengths: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: 'Admin strengths observed in the dialogue (1-2 items).',
+        },
+        compactDialogue: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              speaker: {
+                type: Type.STRING,
+                description: 'Strictly "Клиент" or "Администратор".',
+              },
+              text: {
+                type: Type.STRING,
+                description: 'Condensed key turn in the target report language.',
+              },
+            },
+            required: ['speaker', 'text'],
+          },
+          description: 'Compact 4-8 turn summary dialogue.',
+        },
+        telegramDraft: {
+          type: Type.STRING,
+          description: `Ready-to-send Telegram owner alert with amounts in ${currencySymbol} (${currency}).`,
+        },
+        transcript: {
+          type: Type.STRING,
+          description: 'Verbatim or clean dialogue transcript.',
+        },
       },
-      required: ['score', 'is_booked', 'lost_revenue', 'summary', 'mistakes'],
+      required: [
+        'clientName',
+        'channel',
+        'durationOrLength',
+        'serviceRequested',
+        'adminName',
+        'isTargetLead',
+        'is_booked',
+        'isLostLead',
+        'lost_revenue',
+        'score',
+        'summary',
+        'leakReason',
+        'mistakes',
+        'strengths',
+        'compactDialogue',
+        'telegramDraft',
+        'transcript',
+      ],
     };
 
-    const langInstruction =
-      outputLanguage === 'en'
-        ? 'Write summary and mistakes strictly in crisp business ENGLISH.'
-        : outputLanguage === 'hy'
-        ? 'Գրիր summary և mistakes դաշտերը մաքուր գործնական ՀԱՅԵՐԵՆՈՎ:'
-        : 'Пиши поля summary и mistakes строго на грамотном деловом РУССКОМ языке.';
+    const checklistBlock =
+      checklistRules.length > 0
+        ? `\n\nMandatory owner checklist rules to verify:\n${checklistRules
+            .map(
+              (rule, idx) =>
+                `${idx + 1}. ${rule.title}${rule.isCritical ? ' [CRITICAL RULE]' : ''}${
+                  rule.description ? ` — ${rule.description}` : ''
+                }`
+            )
+            .join('\n')}\nFlag any violation inside mistakes and penalize the score.`
+        : '';
 
-    const systemInstruction = `${MULTILINGUAL_SYSTEM_PROMPT}
+    const basePrompt = customSystemPrompt || MULTILINGUAL_SYSTEM_PROMPT;
+    const langDirective = getOutputLanguageDirective(outputLanguage);
+    const sourceMode = hasAudio ? 'Звонок' : 'Переписка';
 
-Multilingual Audio Recognition:
-- The call audio may be in Russian, English, or Armenian (including spoken Eastern/Western Armenian dialects, street slang, and mixed code-switching across Armenian, Russian, and English).
+    const systemInstruction = `${basePrompt.replace(/CallAudit AI/g, 'RevCall')}
+
+Multilingual Audio & Chat Recognition:
+- The source call audio or social/messenger chat may be in Russian, English, or Armenian (including spoken Eastern/Western Armenian dialects, street slang, mixed code-switching across Armenian, Russian, and English, and Armenian written in Latin script/translit).
 - Accurately capture intent, tone, names, phone numbers, and prices without distortion.
-- ${langInstruction}
-- Reference average ticket for lost revenue estimation: ${avgCheck} ${currencySymbol} (${currency}). If is_booked is true, set lost_revenue to 0.`;
+${checklistBlock}
 
-    const geminiResponse = await ai.models.generateContent({
-      model: 'gemini-3.0-flash',
-      contents: {
+${langDirective}
+
+Audit Context:
+- Company: ${companyName}
+- Source Type: ${sourceMode}
+- Reference average ticket for lost revenue estimation: ${avgCheck} ${currencySymbol} (${currency}). If is_booked is true or isTargetLead is false, set lost_revenue to 0.`;
+
+    let contents: Parameters<typeof ai.models.generateContent>[0]['contents'];
+
+    if (hasAudio && uploadedAudio) {
+      const audioBuffer = await fs.readFile(uploadedAudio.filepath);
+      if (!audioBuffer || audioBuffer.length === 0) {
+        sendJson(res, 400, {
+          success: false,
+          error: 'Uploaded audio file is empty.',
+        });
+        return;
+      }
+
+      const base64Audio = audioBuffer.toString('base64');
+      const mimeType = normalizeAudioMimeType(
+        uploadedAudio.mimetype || '',
+        uploadedAudio.originalFilename || ''
+      );
+
+      contents = {
         parts: [
           {
             inlineData: {
@@ -355,12 +573,21 @@ Multilingual Audio Recognition:
             },
           },
           {
-            text: `Analyze this inbound phone call for company "${companyName}"${
+            text: `Transcribe and analyze this inbound phone call for company "${companyName}"${
               phone ? ` (caller phone: ${phone})` : ''
-            }. Evaluate the admin's sales/booking performance and return the structured JSON audit.`,
+            }. Put the full verbatim transcript (labeled "Клиент:" / "Администратор:") in "transcript", set "channel" to "Звонок", and return the complete structured JSON audit.`,
           },
         ],
-      },
+      };
+    } else {
+      contents = `Analyze this customer conversation / social media & messenger chat for company "${companyName}"${
+        phone ? ` (phone: ${phone})` : ''
+      }. Set "channel" to "Переписка" (unless clearly a phone transcript) and return the complete structured JSON audit:\n\n${rawTranscriptText}`;
+    }
+
+    const geminiResponse = await ai.models.generateContent({
+      model: 'gemini-3.0-flash',
+      contents,
       config: {
         systemInstruction,
         responseMimeType: 'application/json',
@@ -369,80 +596,103 @@ Multilingual Audio Recognition:
     });
 
     const parsed = JSON.parse((geminiResponse.text || '{}').trim()) as {
-      score?: number;
+      clientName?: string;
+      channel?: string;
+      durationOrLength?: string;
+      serviceRequested?: string;
+      adminName?: string;
+      isTargetLead?: boolean;
       is_booked?: boolean;
+      isBooked?: boolean;
+      isLostLead?: boolean;
       lost_revenue?: number;
+      potentialRevenue?: number;
+      score?: number;
       summary?: string;
+      leakReason?: string;
       mistakes?: unknown[];
+      strengths?: unknown[];
+      compactDialogue?: Array<{ speaker?: string; text?: string }>;
+      telegramDraft?: string;
+      transcript?: string;
     };
 
     const score = Math.min(10, Math.max(1, Math.round(Number(parsed.score) || 5)));
-    const isBooked = Boolean(parsed.is_booked);
-    const lostRevenue = isBooked
-      ? 0
-      : Math.max(0, Math.round(Number(parsed.lost_revenue) || avgCheck));
-    const summary = String(parsed.summary || '').trim() || 'Аудит входящего звонка выполнен.';
+    const isTargetLead = parsed.isTargetLead !== undefined ? Boolean(parsed.isTargetLead) : true;
+    const isBooked =
+      parsed.is_booked !== undefined
+        ? Boolean(parsed.is_booked)
+        : parsed.isBooked !== undefined
+        ? Boolean(parsed.isBooked)
+        : !Boolean(parsed.isLostLead);
+    const isLostLead = isTargetLead && !isBooked ? true : Boolean(parsed.isLostLead);
+    const lostRevenue =
+      isBooked || !isTargetLead
+        ? 0
+        : Math.max(0, Math.round(Number(parsed.lost_revenue ?? parsed.potentialRevenue) || avgCheck));
+
+    const summary = String(parsed.summary || '').trim() || 'Аудит обращения выполнен.';
+    const leakReason = String(parsed.leakReason || '').trim() || summary;
     const mistakes = Array.isArray(parsed.mistakes)
       ? parsed.mistakes.map((m) => String(m || '').trim()).filter(Boolean)
       : [];
+    const strengths = Array.isArray(parsed.strengths)
+      ? parsed.strengths.map((s) => String(s || '').trim()).filter(Boolean)
+      : [];
+    const compactDialogue = Array.isArray(parsed.compactDialogue)
+      ? parsed.compactDialogue.map((turn) => ({
+          speaker: turn.speaker === 'Администратор' ? 'Администратор' : 'Клиент',
+          text: String(turn.text || '').trim(),
+        }))
+      : [];
+    const finalTranscript = String(parsed.transcript || rawTranscriptText || '').trim();
+    const resolvedPhone = phone || extractPhoneNumber(finalTranscript) || '';
 
     let telegramSent = false;
-    const shouldAlertTelegram = !isBooked || score < 6;
+    const shouldAlertTelegram = (isTargetLead && !isBooked) || score < 6;
 
-    if (shouldAlertTelegram) {
-      const botToken = (
-        getFieldString(fields, 'telegram_bot_token') ||
-        process.env.TELEGRAM_BOT_TOKEN ||
-        ''
-      ).trim();
-      const chatId = (
-        getFieldString(fields, 'telegram_chat_id') ||
-        process.env.TELEGRAM_CHAT_ID ||
-        ''
-      ).trim();
+    if (shouldAlertTelegram && botToken && chatId) {
+      const mistakesBlock =
+        mistakes.length > 0 ? `\nОшибки: ${mistakes.slice(0, 3).join('; ')}` : '';
+      const alertText =
+        String(parsed.telegramDraft || '').trim() ||
+        (outputLanguage === 'en'
+          ? `RevCall · ${companyName}\n${
+              !isBooked ? 'Alert: Lost Lead' : 'Alert: Low Call Score'
+            }\nPhone: ${resolvedPhone || 'Not provided'}\nScore: ${score}/10 | Lost Revenue: ${lostRevenue} ${currencySymbol}\nSummary: ${summary}${
+              mistakes.length > 0 ? `\nMistakes: ${mistakes.slice(0, 3).join('; ')}` : ''
+            }`
+          : outputLanguage === 'hy'
+          ? `RevCall · ${companyName}\n${
+              !isBooked ? 'Ահազանգ՝ կորցրած հաճախորդ' : 'Ահազանգ՝ ցածր գնահատական'
+            }\nՀեռախոս՝ ${resolvedPhone || 'Նշված չէ'}\nԳնահատական՝ ${score}/10 | Կորուստ՝ ${lostRevenue} ${currencySymbol}\nԱմփոփում՝ ${summary}${
+              mistakes.length > 0 ? `\nՍխալներ՝ ${mistakes.slice(0, 3).join('; ')}` : ''
+            }`
+          : `RevCall · ${companyName}\n${
+              !isBooked ? 'Тревога: упущен клиент' : 'Тревога: низкая оценка обращения'
+            }\nТелефон: ${resolvedPhone || 'Не указан'}\nОценка: ${score}/10 | Потери: ${lostRevenue} ${currencySymbol}\nРезюме: ${summary}${mistakesBlock}`);
 
-      if (botToken && chatId) {
-        const mistakesBlock =
-          mistakes.length > 0 ? `\nОшибки: ${mistakes.slice(0, 3).join('; ')}` : '';
-        const alertText =
-          outputLanguage === 'en'
-            ? `RevCall · ${companyName}\n${
-                !isBooked ? 'Alert: Lost Lead' : 'Alert: Low Call Score'
-              }\nPhone: ${phone || 'Not provided'}\nScore: ${score}/10 | Lost Revenue: ${lostRevenue} ${currencySymbol}\nSummary: ${summary}${
-                mistakes.length > 0 ? `\nMistakes: ${mistakes.slice(0, 3).join('; ')}` : ''
-              }`
-            : outputLanguage === 'hy'
-            ? `RevCall · ${companyName}\n${
-                !isBooked ? 'Ահազանգ՝ կորցրած հաճախորդ' : 'Ահազանգ՝ զանգի ցածր գնահատական'
-              }\nՀեռախոս՝ ${phone || 'Նշված չէ'}\nԳնահատական՝ ${score}/10 | Կորուստ՝ ${lostRevenue} ${currencySymbol}\nԱմփոփում՝ ${summary}${
-                mistakes.length > 0 ? `\nՍխալներ՝ ${mistakes.slice(0, 3).join('; ')}` : ''
-              }`
-            : `RevCall · ${companyName}\n${
-                !isBooked ? 'Тревога: упущен клиент' : 'Тревога: низкая оценка звонка'
-              }\nТелефон: ${phone || 'Не указан'}\nОценка: ${score}/10 | Потери: ${lostRevenue} ${currencySymbol}\nРезюме: ${summary}${mistakesBlock}`;
-
-        try {
-          const tgUrl = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
-          const tgRes = await fetch(tgUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: alertText,
-            }),
-          });
-          const tgData = (await tgRes.json()) as { ok?: boolean };
-          telegramSent = Boolean(tgRes.ok && tgData.ok);
-        } catch (tgErr) {
-          console.error('Telegram delivery error in api/upload-call:', tgErr);
-          telegramSent = false;
-        }
+      try {
+        const tgUrl = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
+        const tgRes = await fetch(tgUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: alertText,
+          }),
+        });
+        const tgData = (await tgRes.json()) as { ok?: boolean };
+        telegramSent = Boolean(tgRes.ok && tgData.ok);
+      } catch (tgErr) {
+        console.error('Telegram delivery error in api/upload-call:', tgErr);
+        telegramSent = false;
       }
     }
 
     const callRecord = {
       company_name: companyName,
-      phone: phone || null,
+      phone: resolvedPhone || null,
       score,
       is_booked: isBooked,
       lost_revenue: lostRevenue,
@@ -473,6 +723,28 @@ Multilingual Audio Recognition:
     sendJson(res, 200, {
       success: true,
       data: insertedRow || callRecord,
+      telegramSent,
+      transcript: finalTranscript,
+      audit: {
+        clientName: String(parsed.clientName || '').trim(),
+        channel: hasAudio ? 'Звонок' : parsed.channel === 'Звонок' ? 'Звонок' : 'Переписка',
+        durationOrLength:
+          String(parsed.durationOrLength || '').trim() || (hasAudio ? 'Аудио' : 'Диалог'),
+        serviceRequested: String(parsed.serviceRequested || '').trim(),
+        adminName: String(parsed.adminName || '').trim(),
+        currency,
+        isTargetLead,
+        isBooked,
+        isLostLead,
+        potentialRevenue: lostRevenue,
+        score,
+        summary,
+        leakReason,
+        mistakes,
+        strengths,
+        compactDialogue,
+        telegramDraft: String(parsed.telegramDraft || '').trim(),
+      },
     });
   } catch (error: unknown) {
     console.error('Error in api/upload-call:', error);

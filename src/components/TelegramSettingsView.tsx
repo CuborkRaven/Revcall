@@ -13,6 +13,7 @@ import {
   Check,
 } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n/translations';
+import { safeFetchJson } from '../lib/safeFetchJson';
 import type { AppLanguage, ReportLanguage, TelegramConfig } from '../types/audit';
 
 interface TelegramSettingsViewProps {
@@ -104,7 +105,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
         : `RevCall · Тестовое уведомление\nПрофиль: ${companyName}\nИнтеграция с Telegram Bot API успешно настроена. Тревоги по упущенным клиентам, итоги смен и вечерние сводки будут приходить в этот чат.`;
 
     try {
-      const response = await fetch('/api/telegram/send', {
+      await safeFetchJson('/api/telegram/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -113,10 +114,6 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
           text: testMessage,
         }),
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Telegram API error.');
-      }
 
       setTestResult({
         type: 'success',

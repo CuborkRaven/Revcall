@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Send, Copy, Check, Loader2, AlertCircle } from 'lucide-react';
+import { safeFetchJson } from '../lib/safeFetchJson';
 import {
   TRANSLATIONS,
   formatCurrencyAmount,
@@ -61,15 +62,14 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
     setIsGenerating(true);
     setTelegramError(null);
     try {
-      const response = await fetch('/api/telegram-alert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ record, language, reportLanguage }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Error generating alert');
-      }
+      const { data } = await safeFetchJson<{ telegramText: string }>(
+        '/api/telegram-alert',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ record, language, reportLanguage }),
+        }
+      );
       onTelegramGenerated(record.id, data.telegramText);
     } catch (err: unknown) {
       setTelegramError(
