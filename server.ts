@@ -545,17 +545,41 @@ Audit Context:
         }. Set "channel" to "Переписка" (unless clearly a phone transcript) and return the complete structured JSON audit:\n\n${rawTranscriptText}`;
       }
 
-      const MODEL_CANDIDATES = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-4-hydrogen'];
-      const isModelNotFoundError = (err: unknown): boolean => {
+      const MODEL_CANDIDATES = [
+        'gemini-3-flash-preview',
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
+        'gemini-4-hydrogen',
+      ];
+      const getRetryDisposition = (
+        err: unknown
+      ): 'wait-retry' | 'immediate-fallback' | null => {
         const msg = err instanceof Error ? err.message : String(err || '');
         const lower = msg.toLowerCase();
         const status = (err as { status?: number })?.status;
-        return (
+        if (
+          status === 503 ||
+          status === 429 ||
+          lower.includes('503') ||
+          lower.includes('429') ||
+          lower.includes('unavailable') ||
+          lower.includes('resource_exhausted') ||
+          lower.includes('overloaded') ||
+          lower.includes('high demand') ||
+          lower.includes('quota') ||
+          lower.includes('rate limit')
+        ) {
+          return 'wait-retry';
+        }
+        if (
           status === 404 ||
           lower.includes('404') ||
           lower.includes('not found') ||
           lower.includes('is not supported for generatecontent')
-        );
+        ) {
+          return 'immediate-fallback';
+        }
+        return null;
       };
 
       let geminiResponse: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
@@ -574,7 +598,11 @@ Audit Context:
           break;
         } catch (err) {
           lastModelError = err;
-          if (!isModelNotFoundError(err)) throw err;
+          const disposition = getRetryDisposition(err);
+          if (!disposition) throw err;
+          if (disposition === 'wait-retry') {
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+          }
         }
       }
 
@@ -603,7 +631,11 @@ Audit Context:
                 break;
               } catch (err) {
                 lastModelError = err;
-                if (!isModelNotFoundError(err)) throw err;
+                const disposition = getRetryDisposition(err);
+                if (!disposition) throw err;
+                if (disposition === 'wait-retry') {
+                  await new Promise((resolve) => setTimeout(resolve, 2000));
+                }
               }
             }
           }
