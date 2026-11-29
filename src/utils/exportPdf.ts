@@ -41,6 +41,7 @@ export async function exportAuditReportPdf(
   }
 
   const isEn = language === 'en';
+  const isHy = language === 'hy';
   const PAGE_W = 1240;
   const PAGE_H = 1754;
   const MARGIN_X = 76;
@@ -77,21 +78,30 @@ export async function exportAuditReportPdf(
     ctx.fillStyle = '#09090B';
     ctx.font = `700 34px ${fontSans}`;
     ctx.fillText(
-      isEn ? 'RevCall — Revenue & Call Audit Report' : 'RevCall — Отчёт по аудиту обращений',
+      isEn
+        ? 'RevCall — Revenue & Call Audit Report'
+        : isHy
+        ? 'RevCall — Զանգերի և հասույթի աուդիտի հաշվետվություն'
+        : 'RevCall — Отчёт по аудиту обращений',
       MARGIN_X,
       current.y + 28
     );
 
-    const todayStr = new Date().toLocaleDateString(isEn ? 'en-US' : 'ru-RU', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    });
+    const todayStr = new Date().toLocaleDateString(
+      isEn ? 'en-US' : isHy ? 'hy-AM' : 'ru-RU',
+      {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      }
+    );
     ctx.fillStyle = '#52525B';
     ctx.font = `500 18px ${fontSans}`;
     ctx.fillText(
       isEn
         ? `Executive Summary · Generated ${todayStr}`
+        : isHy
+        ? `Փորձնական շրջանի ամփոփում · Ստեղծված է ${todayStr}`
         : `Итоги тестового периода · Сформировано ${todayStr}`,
       MARGIN_X,
       current.y + 62
@@ -118,10 +128,26 @@ export async function exportAuditReportPdf(
     );
 
     const kpis = [
-      { label: isEn ? 'Total Inquiries' : 'Всего обращений', value: String(total), isAlert: false },
-      { label: isEn ? 'Qualified Leads' : 'Целевых лидов', value: String(target), isAlert: false },
-      { label: isEn ? 'Lost Clients' : 'Упущено клиентов', value: String(lost), isAlert: true },
-      { label: isEn ? 'Lost Revenue' : 'Потери выручки', value: formatCurrencyAmount(lostRevenue, language, defaultCurrency), isAlert: true },
+      {
+        label: isEn ? 'Total Inquiries' : isHy ? 'Ընդամենը դիմումներ' : 'Всего обращений',
+        value: String(total),
+        isAlert: false,
+      },
+      {
+        label: isEn ? 'Qualified Leads' : isHy ? 'Նպատակային լիդեր' : 'Целевых лидов',
+        value: String(target),
+        isAlert: false,
+      },
+      {
+        label: isEn ? 'Lost Clients' : isHy ? 'Կորցրած հաճախորդներ' : 'Упущено клиентов',
+        value: String(lost),
+        isAlert: true,
+      },
+      {
+        label: isEn ? 'Lost Revenue' : isHy ? 'Հասույթի կորուստ' : 'Потери выручки',
+        value: formatCurrencyAmount(lostRevenue, language, defaultCurrency),
+        isAlert: true,
+      },
     ];
 
     const gap = 18;
@@ -166,6 +192,8 @@ export async function exportAuditReportPdf(
     ctx.fillText(
       isEn
         ? `Active Checklist Rules (${activeRules.length})`
+        : isHy
+        ? `Չեկ-լիստի ակտիվ կանոններ (${activeRules.length})`
         : `Активные правила чек-листа (${activeRules.length})`,
       MARGIN_X,
       current.y
@@ -174,7 +202,13 @@ export async function exportAuditReportPdf(
 
     for (let i = 0; i < activeRules.length; i++) {
       const rule = activeRules[i];
-      const critTag = rule.isCritical ? (isEn ? ' [Critical]' : ' [Критично]') : '';
+      const critTag = rule.isCritical
+        ? isEn
+          ? ' [Critical]'
+          : isHy
+          ? ' [Կրիտիկական]'
+          : ' [Критично]'
+        : '';
       const prefix = `${i + 1}. ${rule.title}${critTag}`;
       current.ctx.font = `500 16px ${fontSans}`;
       const lines = wrapText(current.ctx, prefix, CONTENT_W - 24);
@@ -196,7 +230,11 @@ export async function exportAuditReportPdf(
   current.ctx.fillStyle = '#09090B';
   current.ctx.font = `700 22px ${fontSans}`;
   current.ctx.fillText(
-    isEn ? 'Detailed Inquiry Breakdown' : 'Детальный разбор обращений',
+    isEn
+      ? 'Detailed Inquiry Breakdown'
+      : isHy
+      ? 'Դիմումների մանրամասն վերլուծություն'
+      : 'Детальный разбор обращений',
     MARGIN_X,
     current.y
   );
@@ -208,9 +246,13 @@ export async function exportAuditReportPdf(
     const reasonPrefix = rec.isLostLead
       ? isEn
         ? 'Leak reason'
+        : isHy
+        ? 'Կորստի պատճառ'
         : 'Причина слива'
       : isEn
       ? 'Outcome'
+      : isHy
+      ? 'Արդյունք'
       : 'Итог';
     const leakLines = wrapText(
       current.ctx,
@@ -249,11 +291,15 @@ export async function exportAuditReportPdf(
     const statusText = !rec.isTargetLead
       ? isEn
         ? 'Non-Target'
+        : isHy
+        ? 'Ոչ նպատակային'
         : 'Нецелевой'
       : rec.isLostLead
-      ? `${isEn ? 'Lost' : 'Упущен'} · ${formatCurrencyAmount(rec.potentialRevenue, language, rec.currency || defaultCurrency)}`
+      ? `${isEn ? 'Lost' : isHy ? 'Կորցրած' : 'Упущен'} · ${formatCurrencyAmount(rec.potentialRevenue, language, rec.currency || defaultCurrency)}`
       : isEn
       ? 'Booked'
+      : isHy
+      ? 'Գրանցված'
       : 'Записан';
     ctx.font = `700 17px ${fontMono}`;
     const statusW = ctx.measureText(statusText).width;
@@ -266,8 +312,10 @@ export async function exportAuditReportPdf(
       `${translateDateLabel(rec.dateLabel, language)}, ${rec.timestamp} · ${translateChannel(
         rec.channel,
         language
-      )} (${rec.durationOrLength}) · ${isEn ? 'Admin' : 'Админ'}: ${rec.adminName} · ${
-        isEn ? 'Score' : 'Оценка'
+      )} (${rec.durationOrLength}) · ${
+        isEn ? 'Admin' : isHy ? 'Ադմին' : 'Админ'
+      }: ${rec.adminName} · ${
+        isEn ? 'Score' : isHy ? 'Գնահատական' : 'Оценка'
       }: ${rec.score}/10 · ${rec.serviceRequested}`,
       x + 20,
       y + 62
@@ -293,7 +341,15 @@ export async function exportAuditReportPdf(
       innerY += 8;
       ctx.fillStyle = '#27272A';
       ctx.font = `700 15px ${fontSans}`;
-      ctx.fillText(isEn ? 'Checklist Violations:' : 'Замечания по чек-листу:', x + 20, innerY);
+      ctx.fillText(
+        isEn
+          ? 'Checklist Violations:'
+          : isHy
+          ? 'Չեկ-լիստի խախտումներ՝'
+          : 'Замечания по чек-листу:',
+        x + 20,
+        innerY
+      );
       innerY += 24;
 
       ctx.font = `400 15px ${fontSans}`;
@@ -324,6 +380,8 @@ export async function exportAuditReportPdf(
     ctx.fillText(
       isEn
         ? 'RevCall · AI Revenue & Call Quality Intelligence'
+        : isHy
+        ? 'RevCall · Զանգերի և հասույթի ավտոմատ AI-աուդիտ'
         : 'RevCall · Автоматический аудит звонков и выручки',
       MARGIN_X,
       PAGE_H - 34
@@ -331,6 +389,8 @@ export async function exportAuditReportPdf(
 
     const pageLabel = isEn
       ? `Page ${idx + 1} of ${pages.length}`
+      : isHy
+      ? `Էջ ${idx + 1} / ${pages.length}`
       : `Стр. ${idx + 1} из ${pages.length}`;
     const labelW = ctx.measureText(pageLabel).width;
     ctx.fillText(pageLabel, PAGE_W - MARGIN_X - labelW, PAGE_H - 34);

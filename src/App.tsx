@@ -13,6 +13,9 @@ import {
   Clock,
   RefreshCw,
   AlertCircle,
+  Lock,
+  LogIn,
+  Shield,
 } from 'lucide-react';
 import {
   fetchCallsFromSupabase,
@@ -22,6 +25,7 @@ import {
 } from './lib/supabase';
 import { TopBar } from './components/TopBar';
 import { LandingPage } from './components/LandingPage';
+import { AuthLoginModal } from './components/AuthLoginModal';
 import { KpiSummaryBar } from './components/KpiSummaryBar';
 import { LostRevenueChartWidget } from './components/LostRevenueChartWidget';
 import { UploadAuditPanel, type BatchQueueItem } from './components/UploadAuditPanel';
@@ -50,6 +54,7 @@ import type {
   AppLanguage,
   AppScreen,
   AuditRecord,
+  AuthSession,
   ChecklistRule,
   CompanyProfile,
   CurrencyCode,
@@ -63,6 +68,7 @@ import type {
 
 const WORKSPACE_STORAGE_KEY = 'revcall_saas_workspace_v3';
 const LANGUAGE_STORAGE_KEY = 'revcall_language_v1';
+const AUTH_SESSION_STORAGE_KEY = 'revcall_auth_session_v1';
 
 interface PersistedWorkspaceState {
   profiles: CompanyProfile[];
@@ -79,11 +85,41 @@ function getCurrentTimeHHMM(): string {
 function loadSavedLanguage(): AppLanguage {
   try {
     const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (saved === 'en' || saved === 'ru') return saved;
+    if (saved === 'en' || saved === 'ru' || saved === 'hy') return saved;
   } catch {
     // ignore
   }
   return 'ru';
+}
+
+function loadSavedAuthSession(): AuthSession | null {
+  try {
+    const raw =
+      localStorage.getItem(AUTH_SESSION_STORAGE_KEY) ||
+      sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AuthSession>;
+    if (
+      parsed &&
+      parsed.isAuthenticated === true &&
+      typeof parsed.companyName === 'string' &&
+      parsed.companyName.trim().length >= 2
+    ) {
+      const cleanName = parsed.companyName.trim();
+      const role =
+        parsed.role === 'admin' || cleanName.toLowerCase() === 'admin'
+          ? 'admin'
+          : 'company';
+      return {
+        isAuthenticated: true,
+        companyName: role === 'admin' ? 'admin' : cleanName,
+        role,
+      };
+    }
+  } catch {
+    // ignore invalid session payload
+  }
+  return null;
 }
 
 function extractPhoneNumber(text: string): string | null {
@@ -132,6 +168,8 @@ function loadWorkspaceState(): PersistedWorkspaceState {
 
 export default function App() {
   const [language, setLanguage] = useState<AppLanguage>(() => loadSavedLanguage());
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() => loadSavedAuthSession());
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [initialState] = useState<PersistedWorkspaceState>(() => loadWorkspaceState());
   const [activeScreen, setActiveScreen] = useState<AppScreen>('landing');
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('dashboard');
@@ -158,10 +196,13 @@ export default function App() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const isAuthenticated = Boolean(authSession?.isAuthenticated);
   const td = TRANSLATIONS[language].dashboard;
   const tf = TRANSLATIONS[language].footer;
+  const ta = TRANSLATIONS[language].auth;
 
   const syncCallsFromSupabase = useCallback(async () => {
+    if (!isAuthenticated) return;
     setIsSyncingCalls(true);
     const { rows, error } = await fetchCallsFromSupabase();
     if (error) {
@@ -171,14 +212,15 @@ export default function App() {
       setCloudRows(rows);
     }
     setIsSyncingCalls(false);
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     syncCallsFromSupabase();
-  }, [syncCallsFromSupabase]);
+  }, [isAuthenticated, syncCallsFromSupabase]);
 
   useEffect(() => {
-    if (activeScreen !== 'dashboard') return;
+    if (!isAuthenticated || activeScreen !== 'dashboard') return;
     const interval = window.setInterval(() => {
       syncCallsFromSupabase();
     }, 20000);
@@ -190,7 +232,7 @@ export default function App() {
       window.clearInterval(interval);
       window.removeEventListener('focus', onFocus);
     };
-  }, [activeScreen, syncCallsFromSupabase]);
+  }, [isAuthenticated, activeScreen, syncCallsFromSupabase]);
 
   useEffect(() => {
     try {
@@ -219,14 +261,23 @@ export default function App() {
     [profiles, activeCompanyId]
   );
 
+  const effectiveCompanyName = useMemo(() => {
+    if (authSession?.isAuthenticated && authSession.role === 'company') {
+      return authSession.companyName;
+    }
+    return activeCompany.name;
+  }, [authSession, activeCompany.name]);
+
   const syncTelegramRuntimeConfig = useCallback(
     async (company: CompanyProfile) => {
+      if (!isAuthenticated) return;
       try {
         await fetch('/api/telegram/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            companyName: company.name,
+            companyName:
+              authSession?.role === 'company' ? authSession.companyName : company.name,
             botToken: company.telegramConfig.botToken,
             chatId: company.telegramConfig.chatId,
             currency: company.currency,
@@ -239,30 +290,98 @@ export default function App() {
         // ignore transient sync errors
       }
     },
-    [language]
+    [isAuthenticated, authSession, language]
   );
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     syncTelegramRuntimeConfig(activeCompany);
-  }, [activeCompany, syncTelegramRuntimeConfig]);
+  }, [isAuthenticated, activeCompany, syncTelegramRuntimeConfig]);
 
   const activeRecords = useMemo<AuditRecord[]>(() => {
-    const isDefaultSingleWorkspace =
-      profiles.length === 1 && activeCompany.name === 'Основной филиал';
-    const targetName = activeCompany.name.trim().toLowerCase();
+    if (!isAuthenticated || !authSession) return [];
 
-    const matchedRows = isDefaultSingleWorkspace
-      ? cloudRows
-      : cloudRows.filter(
-          (row) => (row.company_name || '').trim().toLowerCase() === targetName
-        );
+    if (authSession.role === 'admin') {
+      return cloudRows.map((row, idx) => {
+        const mapped = mapCallRowToAuditRecord(row, idx);
+        const rich = sessionRichRecords[mapped.id];
+        return rich ? { ...mapped, ...rich, id: mapped.id } : mapped;
+      });
+    }
+
+    const targetName = authSession.companyName.trim().toLowerCase();
+    const matchedRows = cloudRows.filter(
+      (row) => (row.company_name || '').trim().toLowerCase() === targetName
+    );
 
     return matchedRows.map((row, idx) => {
       const mapped = mapCallRowToAuditRecord(row, idx);
       const rich = sessionRichRecords[mapped.id];
       return rich ? { ...mapped, ...rich, id: mapped.id } : mapped;
     });
-  }, [cloudRows, profiles.length, activeCompany.name, sessionRichRecords]);
+  }, [isAuthenticated, authSession, cloudRows, sessionRichRecords]);
+
+  const handleAuthSuccess = (session: AuthSession) => {
+    try {
+      localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(session));
+    } catch {
+      // ignore storage errors
+    }
+
+    if (session.role === 'company') {
+      const normalizedLogin = session.companyName.trim().toLowerCase();
+      const existing = profiles.find(
+        (p) => p.name.trim().toLowerCase() === normalizedLogin
+      );
+      if (existing) {
+        setActiveCompanyId(existing.id);
+      } else {
+        const base = profiles[0] || INITIAL_COMPANY_PROFILES[0];
+        const newProfile: CompanyProfile = {
+          id: `company-${Date.now()}`,
+          name: session.companyName,
+          avgCheck: base.avgCheck,
+          currency: base.currency,
+          reportLanguage: base.reportLanguage || 'auto',
+          records: [],
+          telegramAlerts: [],
+          checklistRules: DEFAULT_CHECKLIST_RULES,
+          systemPrompt: DEFAULT_SYSTEM_PROMPT,
+          telegramConfig: { ...base.telegramConfig },
+          activeShift: null,
+          shiftHistory: [],
+        };
+        setProfiles((prev) => [...prev, newProfile]);
+        setActiveCompanyId(newProfile.id);
+      }
+    }
+
+    setAuthSession(session);
+    setIsAuthModalOpen(false);
+    setActiveScreen('dashboard');
+    setActiveTab('dashboard');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
+      sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setAuthSession(null);
+    setCloudRows([]);
+    setSessionRichRecords({});
+    setSelectedRecordId(null);
+    setSupabaseError(null);
+    setAuditError(null);
+    setIsPromptModalOpen(false);
+    setIsSummaryModalOpen(false);
+    setIsCompanyModalOpen(false);
+    setActiveScreen('landing');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const localizedActiveCompanyName = useMemo(
     () => localizeCompanyName(activeCompany, language),
@@ -326,6 +445,10 @@ export default function App() {
   };
 
   const handleNewAuditClick = () => {
+    if (!isAuthenticated) {
+      setIsAuthModalOpen(true);
+      return;
+    }
     setActiveScreen('dashboard');
     setActiveTab('dashboard');
     setTimeout(() => scrollToSection('audit-upload'), 40);
@@ -391,6 +514,10 @@ export default function App() {
 
     const extractedPhone =
       extractPhoneNumber(data.transcript || params.transcriptText || '') || null;
+    const resolvedCompanyName =
+      authSession?.isAuthenticated && authSession.role === 'company'
+        ? authSession.companyName
+        : params.companySnapshot.name;
 
     const newRecord: AuditRecord = {
       id: `call-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
@@ -400,14 +527,30 @@ export default function App() {
       channel: audited.channel === 'Звонок' ? 'Звонок' : 'Переписка',
       durationOrLength:
         audited.durationOrLength || (params.audioFile ? 'Аудио' : 'Диалог'),
-      clientName: audited.clientName || (language === 'en' ? 'New Inquiry' : 'Новое обращение'),
+      clientName:
+        audited.clientName ||
+        (language === 'en'
+          ? 'New Inquiry'
+          : language === 'hy'
+          ? 'Նոր դիմում'
+          : 'Новое обращение'),
       phone: extractedPhone || undefined,
-      companyName: params.companySnapshot.name,
-      serviceRequested: audited.serviceRequested || (language === 'en' ? 'Consultation' : 'Консультация'),
+      companyName: resolvedCompanyName,
+      serviceRequested:
+        audited.serviceRequested ||
+        (language === 'en'
+          ? 'Consultation'
+          : language === 'hy'
+          ? 'Խորհրդատվություն'
+          : 'Консультация'),
       adminName:
         audited.adminName ||
         params.companySnapshot.activeShift?.adminName ||
-        (language === 'en' ? 'Admin' : 'Администратор'),
+        (language === 'en'
+          ? 'Admin'
+          : language === 'hy'
+          ? 'Ադմինիստրատոր'
+          : 'Администратор'),
       avgCheck: params.avgCheck,
       currency: params.currency,
       isTargetLead,
@@ -440,9 +583,13 @@ export default function App() {
       const alertText =
         newRecord.telegramDraft ||
         `RevCall · ${companyDisplayName}\n${
-          language === 'en' ? 'Alert: Lost Lead' : 'Тревога: упущен клиент'
+          language === 'en'
+            ? 'Alert: Lost Lead'
+            : language === 'hy'
+            ? 'Ահազանգ՝ կորցրած հաճախորդ'
+            : 'Тревога: упущен клиент'
         }\n${newRecord.clientName} — ${newRecord.serviceRequested}\n${
-          language === 'en' ? 'Score' : 'Оценка'
+          language === 'en' ? 'Score' : language === 'hy' ? 'Գնահատական' : 'Оценка'
         }: ${newRecord.score}/10 · -${formattedLoss}\n${newRecord.leakReason}`;
 
       let deliveryStatus: TelegramAlertMessage['deliveryStatus'] = 'preview';
@@ -471,9 +618,13 @@ export default function App() {
           !newRecord.isBooked
             ? language === 'en'
               ? 'Lost Client'
+              : language === 'hy'
+              ? 'Կորցրած հաճախորդ'
               : 'Упущен клиент'
             : language === 'en'
             ? 'Low Score'
+            : language === 'hy'
+            ? 'Ցածր գնահատական'
             : 'Низкая оценка'
         } · ${newRecord.clientName.split('·')[0].trim()}`,
         text: alertText,
@@ -495,7 +646,7 @@ export default function App() {
     }
 
     const supaResult = await insertCallToSupabase({
-      company_name: params.companySnapshot.name,
+      company_name: resolvedCompanyName,
       phone: extractedPhone,
       score: Math.min(10, Math.max(1, Math.round(newRecord.score))),
       is_booked: newRecord.isBooked,
@@ -514,7 +665,7 @@ export default function App() {
     setSupabaseError(null);
     const savedRow: SupabaseCallRow = supaResult.row || {
       created_at: new Date(nowMs).toISOString(),
-      company_name: params.companySnapshot.name,
+      company_name: resolvedCompanyName,
       phone: extractedPhone,
       score: Math.min(10, Math.max(1, Math.round(newRecord.score))),
       is_booked: newRecord.isBooked,
@@ -578,6 +729,8 @@ export default function App() {
       setAuditError(
         language === 'en'
           ? 'Could not process the uploaded audio files.'
+          : language === 'hy'
+          ? 'Չհաջողվեց մշակել վերբեռնված աուդիո ֆայլերը։ Ստուգեք ձևաչափը և սերվերի կարգավորումները։'
           : 'Не удалось обработать загруженные файлы. Проверьте формат аудио и настройки сервера.'
       );
     }
@@ -631,9 +784,13 @@ export default function App() {
           targetRecord.isLostLead
             ? language === 'en'
               ? 'Lost Client'
+              : language === 'hy'
+              ? 'Կորցրած հաճախորդ'
               : 'Упущен клиент'
             : language === 'en'
             ? 'Call Review'
+            : language === 'hy'
+            ? 'Դիմումի վերլուծություն'
             : 'Разбор обращения'
         } · ${targetRecord.clientName.split('·')[0].trim()}`,
         text: telegramText,
@@ -702,7 +859,13 @@ export default function App() {
       id: `tg-summary-${Date.now()}`,
       recordId: '',
       timestamp: nowTime,
-      title: `${language === 'en' ? 'Daily Summary' : 'Итоги дня'} · ${localizedActiveCompanyName}`,
+      title: `${
+        language === 'en'
+          ? 'Daily Summary'
+          : language === 'hy'
+          ? 'Օրվա ամփոփում'
+          : 'Итоги дня'
+      } · ${localizedActiveCompanyName}`,
       text,
       potentialRevenue: dailySummary?.totalLostRevenue || 0,
       currency: dailySummary?.currency || activeCompany.currency,
@@ -833,7 +996,11 @@ export default function App() {
       recordId: '',
       timestamp: getCurrentTimeHHMM(),
       title: `${
-        language === 'en' ? 'Shift Report' : 'Итоги смены'
+        language === 'en'
+          ? 'Shift Report'
+          : language === 'hy'
+          ? 'Հերթափոխի ամփոփում'
+          : 'Итоги смены'
       } · ${currentShift.adminName}`,
       text: shiftReportText,
       potentialRevenue: totalLostRevenue,
@@ -965,24 +1132,66 @@ export default function App() {
       <TopBar
         language={language}
         onChangeLanguage={setLanguage}
-        activeScreen={activeScreen}
+        activeScreen={isAuthenticated ? activeScreen : 'landing'}
         activeTab={activeTab}
-        isShiftActive={Boolean(activeCompany.activeShift)}
-        onSelectScreen={setActiveScreen}
-        onSelectTab={setActiveTab}
+        isShiftActive={isAuthenticated && Boolean(activeCompany.activeShift)}
+        authSession={authSession}
+        onSelectScreen={(screen) => {
+          if (screen === 'dashboard' && !isAuthenticated) {
+            setIsAuthModalOpen(true);
+            return;
+          }
+          setActiveScreen(screen);
+        }}
+        onSelectTab={(tab) => {
+          if (!isAuthenticated) {
+            setIsAuthModalOpen(true);
+            return;
+          }
+          setActiveTab(tab);
+        }}
         onNewAuditClick={handleNewAuditClick}
+        onOpenLoginModal={() => setIsAuthModalOpen(true)}
+        onLogout={handleLogout}
       />
 
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-6 lg:px-8">
         {activeScreen === 'landing' ? (
           <LandingPage
             language={language}
+            isAuthenticated={isAuthenticated}
+            onRequireAuth={() => setIsAuthModalOpen(true)}
             onGoToDashboard={() => {
+              if (!isAuthenticated) {
+                setIsAuthModalOpen(true);
+                return;
+              }
               setActiveScreen('dashboard');
               setActiveTab('dashboard');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
+        ) : !isAuthenticated ? (
+          /* Strict Auth Gate Lock Screen: Dashboard, Supabase data, Settings & API endpoints never mount while unauthenticated */
+          <section className="mx-auto my-12 max-w-lg glass-panel rounded-2xl p-8 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-500/35 bg-indigo-500/15 text-indigo-300 shadow-[0_0_28px_rgba(99,102,241,0.25)]">
+              <Lock className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h1 className="mt-4 text-xl font-bold tracking-tight text-zinc-100">
+              {ta.lockedTitle}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+              {ta.lockedSubtitle}
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsAuthModalOpen(true)}
+              className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-6 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(99,102,241,0.38)] transition-all hover:bg-indigo-400 cursor-pointer"
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>{ta.submitBtn}</span>
+            </button>
+          </section>
         ) : (
           <div className="space-y-6">
             {/* Dashboard Header */}
@@ -994,57 +1203,68 @@ export default function App() {
                   </h1>
                   <p className="mt-1 text-sm text-zinc-400">
                     {td.profileLabel}:{' '}
-                    <span className="font-medium text-zinc-200">{localizedActiveCompanyName}</span>
+                    <span className="font-medium text-zinc-200">
+                      {authSession?.role === 'admin'
+                        ? td.adminAllView
+                        : effectiveCompanyName}
+                    </span>
                     {' · '}
                     {td.baseCheck}{' '}
                     {formatCurrencyAmount(activeCompany.avgCheck, language, activeCompany.currency)}
                   </p>
                 </div>
 
-                {/* Company Switcher & Export / Summary Controls */}
+                {/* Company Switcher (Admin only) or Active Company Pill & Export / Summary Controls */}
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 backdrop-blur-xl">
-                    <Building2 className="h-4 w-4 text-indigo-400 shrink-0" aria-hidden="true" />
-                    <label htmlFor="company-profile-select" className="sr-only">
-                      Company profile
-                    </label>
-                    <select
-                      id="company-profile-select"
-                      value={activeCompany.id}
-                      onChange={(e) => {
-                        setActiveCompanyId(e.target.value);
-                        setSelectedRecordId(null);
-                      }}
-                      className="bg-transparent pr-2 text-xs font-medium text-zinc-100 focus:outline-none cursor-pointer"
-                    >
-                      {profiles.map((p) => (
-                        <option key={p.id} value={p.id} className="bg-zinc-900 text-zinc-100">
-                          {localizeCompanyName(p, language)} ({p.currency})
-                        </option>
-                      ))}
-                    </select>
+                  {authSession?.role === 'admin' ? (
+                    <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 backdrop-blur-xl">
+                      <Shield className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                      <label htmlFor="company-profile-select" className="sr-only">
+                        Company profile
+                      </label>
+                      <select
+                        id="company-profile-select"
+                        value={activeCompany.id}
+                        onChange={(e) => {
+                          setActiveCompanyId(e.target.value);
+                          setSelectedRecordId(null);
+                        }}
+                        className="bg-transparent pr-2 text-xs font-medium text-zinc-100 focus:outline-none cursor-pointer"
+                      >
+                        {profiles.map((p) => (
+                          <option key={p.id} value={p.id} className="bg-zinc-900 text-zinc-100">
+                            {localizeCompanyName(p, language)} ({p.currency})
+                          </option>
+                        ))}
+                      </select>
 
-                    <button
-                      type="button"
-                      onClick={() => setIsCompanyModalOpen(true)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-indigo-300 transition-colors hover:bg-white/[0.1] cursor-pointer"
-                    >
-                      <Plus className="h-3 w-3" />
-                      <span>{td.newProfileBtn}</span>
-                    </button>
-
-                    {profiles.length > 1 && (
                       <button
                         type="button"
-                        onClick={handleDeleteCurrentCompany}
-                        title={td.deleteProfileTitle}
-                        aria-label={td.deleteProfileTitle}
-                        className="rounded-lg p-1 text-zinc-500 transition-colors hover:text-rose-400 cursor-pointer"
+                        onClick={() => setIsCompanyModalOpen(true)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-indigo-300 transition-colors hover:bg-white/[0.1] cursor-pointer"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Plus className="h-3 w-3" />
+                        <span>{td.newProfileBtn}</span>
                       </button>
-                    )}
-                  </div>
+
+                      {profiles.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={handleDeleteCurrentCompany}
+                          title={td.deleteProfileTitle}
+                          aria-label={td.deleteProfileTitle}
+                          className="rounded-lg p-1 text-zinc-500 transition-colors hover:text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs font-medium text-zinc-200 backdrop-blur-xl">
+                      <Building2 className="h-4 w-4 text-indigo-400 shrink-0" aria-hidden="true" />
+                      <span>{authSession?.companyName}</span>
+                    </div>
+                  )}
 
                   <button
                     type="button"
@@ -1309,6 +1529,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
+                if (!isAuthenticated) {
+                  setIsAuthModalOpen(true);
+                  return;
+                }
                 setActiveScreen(activeScreen === 'landing' ? 'dashboard' : 'landing');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
@@ -1316,58 +1540,71 @@ export default function App() {
             >
               {activeScreen === 'landing' ? tf.toDash : tf.toHome}
             </button>
-            <button
-              type="button"
-              onClick={() => setIsPromptModalOpen(true)}
-              className="text-zinc-400 transition-colors hover:text-zinc-200 cursor-pointer"
-            >
-              {tf.promptLink}
-            </button>
+            {isAuthenticated && (
+              <button
+                type="button"
+                onClick={() => setIsPromptModalOpen(true)}
+                className="text-zinc-400 transition-colors hover:text-zinc-200 cursor-pointer"
+              >
+                {tf.promptLink}
+              </button>
+            )}
           </div>
         </div>
       </footer>
 
-      <CallDetailDrawer
-        record={selectedRecord}
+      <AuthLoginModal
+        isOpen={isAuthModalOpen}
         language={language}
-        reportLanguage={activeCompany.reportLanguage || 'auto'}
-        defaultCurrency={activeCompany.currency}
-        onClose={() => setSelectedRecordId(null)}
-        onTelegramGenerated={handleTelegramGenerated}
+        onSuccess={handleAuthSuccess}
+        onClose={() => setIsAuthModalOpen(false)}
       />
 
-      <SystemPromptModal
-        isOpen={isPromptModalOpen}
-        language={language}
-        systemPrompt={activeCompany.systemPrompt}
-        onSave={(nextPrompt) =>
-          updateActiveCompany((company) => ({
-            ...company,
-            systemPrompt: nextPrompt,
-          }))
-        }
-        onClose={() => setIsPromptModalOpen(false)}
-      />
+      {isAuthenticated && (
+        <>
+          <CallDetailDrawer
+            record={selectedRecord}
+            language={language}
+            reportLanguage={activeCompany.reportLanguage || 'auto'}
+            defaultCurrency={activeCompany.currency}
+            onClose={() => setSelectedRecordId(null)}
+            onTelegramGenerated={handleTelegramGenerated}
+          />
 
-      <DailySummaryModal
-        isOpen={isSummaryModalOpen}
-        language={language}
-        defaultCurrency={activeCompany.currency}
-        companyName={localizedActiveCompanyName}
-        summary={dailySummary}
-        isLoading={isGeneratingSummary}
-        error={summaryError}
-        hasTelegramConfig={isBotConfigured}
-        onSendToTelegram={handleSendDailySummaryToTelegram}
-        onClose={() => setIsSummaryModalOpen(false)}
-      />
+          <SystemPromptModal
+            isOpen={isPromptModalOpen}
+            language={language}
+            systemPrompt={activeCompany.systemPrompt}
+            onSave={(nextPrompt) =>
+              updateActiveCompany((company) => ({
+                ...company,
+                systemPrompt: nextPrompt,
+              }))
+            }
+            onClose={() => setIsPromptModalOpen(false)}
+          />
 
-      <CompanyProfileModal
-        isOpen={isCompanyModalOpen}
-        language={language}
-        onCreate={handleCreateCompanyProfile}
-        onClose={() => setIsCompanyModalOpen(false)}
-      />
+          <DailySummaryModal
+            isOpen={isSummaryModalOpen}
+            language={language}
+            defaultCurrency={activeCompany.currency}
+            companyName={localizedActiveCompanyName}
+            summary={dailySummary}
+            isLoading={isGeneratingSummary}
+            error={summaryError}
+            hasTelegramConfig={isBotConfigured}
+            onSendToTelegram={handleSendDailySummaryToTelegram}
+            onClose={() => setIsSummaryModalOpen(false)}
+          />
+
+          <CompanyProfileModal
+            isOpen={isCompanyModalOpen}
+            language={language}
+            onCreate={handleCreateCompanyProfile}
+            onClose={() => setIsCompanyModalOpen(false)}
+          />
+        </>
+      )}
     </div>
   );
 }

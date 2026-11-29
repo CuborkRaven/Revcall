@@ -43,7 +43,7 @@ interface ShiftControlViewProps {
 }
 
 function formatTimeRange(startedAt: number, endedAt: number, lang: AppLanguage): string {
-  const locale = lang === 'ru' ? 'ru-RU' : 'en-US';
+  const locale = lang === 'ru' ? 'ru-RU' : lang === 'hy' ? 'hy-AM' : 'en-US';
   const datePart = new Date(startedAt).toLocaleDateString(locale, {
     day: '2-digit',
     month: '2-digit',
@@ -82,7 +82,8 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
 
   // Active shift states
   const [adminInput, setAdminInput] = useState<string>(
-    activeShift?.adminName || (language === 'en' ? 'Anna' : 'Анна')
+    activeShift?.adminName ||
+      (language === 'en' ? 'Anna' : language === 'hy' ? 'Աննա' : 'Анна')
   );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isEnding, setIsEnding] = useState<boolean>(false);
@@ -150,7 +151,9 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
 
     setAuthError(null);
     setAuthPasswordInput('');
-    const defaultAdmin = adminInput.trim() || (language === 'en' ? 'Anna' : 'Анна');
+    const defaultAdmin =
+      adminInput.trim() ||
+      (language === 'en' ? 'Anna' : language === 'hy' ? 'Աննա' : 'Анна');
     onStartShift(cleanCompany, defaultAdmin);
   };
 
@@ -175,7 +178,7 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
 
   const startedAtFormatted = activeShift
     ? new Date(activeShift.startedAt).toLocaleTimeString(
-        language === 'ru' ? 'ru-RU' : 'en-US',
+        language === 'ru' ? 'ru-RU' : language === 'hy' ? 'hy-AM' : 'en-US',
         { hour: '2-digit', minute: '2-digit', second: '2-digit' }
       )
     : '—';

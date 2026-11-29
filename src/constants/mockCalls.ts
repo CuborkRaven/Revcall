@@ -37,7 +37,7 @@ export const DEFAULT_CHECKLIST_RULES: ChecklistRule[] = [
   {
     id: 'rule-5',
     title: 'Брать контакт или отправлять расчёт в мессенджер при сомнении',
-    description: 'Не отпускать клиента без альтернативы: предложить лист ожидания, расчёт в WhatsApp/Telegram или обратный звонок.',
+    description: 'Не отпускать клиента без альтернативы: предложить лист ожидания, расчёт в соцсети или мессенджер (Instagram, Telegram, WhatsApp и др.) или обратный звонок.',
     enabled: true,
     isCritical: true,
   },

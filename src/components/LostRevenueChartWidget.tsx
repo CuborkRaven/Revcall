@@ -55,15 +55,17 @@ export const LostRevenueChartWidget: React.FC<LostRevenueChartWidgetProps> = ({
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const points: DayDataPoint[] = [];
 
+    const dateLocale = language === 'ru' ? 'ru-RU' : language === 'hy' ? 'hy-AM' : 'en-US';
+
     for (let offset = 29; offset >= 0; offset--) {
       const d = new Date(todayStart);
       d.setDate(todayStart.getDate() - offset);
       const key = toLocalDateKey(d);
-      const label = d.toLocaleDateString(language === 'ru' ? 'ru-RU' : 'en-US', {
+      const label = d.toLocaleDateString(dateLocale, {
         day: '2-digit',
         month: '2-digit',
       });
-      const fullDate = d.toLocaleDateString(language === 'ru' ? 'ru-RU' : 'en-US', {
+      const fullDate = d.toLocaleDateString(dateLocale, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',

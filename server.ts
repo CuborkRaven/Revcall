@@ -88,7 +88,9 @@ function resolveCurrency(raw: unknown): CurrencyCode {
 function resolveOutputLanguage(rawReportLang: unknown, rawUiLang: unknown): OutputLang {
   const r = String(rawReportLang || '').toLowerCase();
   if (r === 'ru' || r === 'en' || r === 'hy') return r;
-  return rawUiLang === 'en' ? 'en' : 'ru';
+  if (rawUiLang === 'en') return 'en';
+  if (rawUiLang === 'hy') return 'hy';
+  return 'ru';
 }
 
 function getOutputLanguageDirective(lang: OutputLang): string {
@@ -392,7 +394,7 @@ Multilingual Audio Recognition:
 - Reference average ticket for lost revenue estimation: ${avgCheck} ${currencySymbol} (${currency}). If is_booked is true, set lost_revenue to 0.`;
 
       const geminiResponse = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.0-flash',
         contents: {
           parts: [
             {

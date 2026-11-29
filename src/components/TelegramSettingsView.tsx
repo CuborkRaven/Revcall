@@ -85,6 +85,8 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
         message:
           language === 'en'
             ? 'Please enter both Telegram Bot Token and Owner Chat ID.'
+            : language === 'hy'
+            ? 'Ստուգումից առաջ լրացրեք Telegram Bot Token-ը և սեփականատիրոջ Chat ID-ն։'
             : 'Заполните Telegram Bot Token и Chat ID владельца перед проверкой.',
       });
       return;
@@ -97,6 +99,8 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
     const testMessage =
       language === 'en'
         ? `RevCall · Test Notification\nProfile: ${companyName}\nTelegram Bot API integration is active. Lost lead alerts, shift reports, and daily summaries will be delivered here.`
+        : language === 'hy'
+        ? `RevCall · Փորձնական ծանուցում\nՊրոֆիլ՝ ${companyName}\nTelegram Bot API ինտեգրումը հաջողությամբ կարգավորված է։ Կորցրած հաճախորդների ահազանգերը, հերթափոխի հաշվետվությունները և օրվա ամփոփումները կուղարկվեն այս չատ։`
         : `RevCall · Тестовое уведомление\nПрофиль: ${companyName}\nИнтеграция с Telegram Bot API успешно настроена. Тревоги по упущенным клиентам, итоги смен и вечерние сводки будут приходить в этот чат.`;
 
     try {

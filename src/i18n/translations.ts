@@ -23,8 +23,9 @@ export const CURRENCY_OPTIONS: { code: CurrencyCode; symbol: string; label: stri
 
 export function formatMoney(amount: number, lang: AppLanguage): string {
   const rounded = Math.round(amount);
-  const formatted = new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'en-US').format(rounded);
-  return lang === 'ru' ? `${formatted} ₽` : `$${formatted}`;
+  const locale = lang === 'en' ? 'en-US' : lang === 'hy' ? 'hy-AM' : 'ru-RU';
+  const formatted = new Intl.NumberFormat(locale).format(rounded);
+  return lang === 'ru' ? `${formatted} ₽` : lang === 'hy' ? `${formatted} ֏` : `$${formatted}`;
 }
 
 export function formatCurrencyAmount(
@@ -33,7 +34,8 @@ export function formatCurrencyAmount(
   currency: CurrencyCode = 'RUB'
 ): string {
   const rounded = Math.round(amount);
-  const formatted = new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'en-US').format(rounded);
+  const locale = lang === 'en' ? 'en-US' : lang === 'hy' ? 'hy-AM' : 'ru-RU';
+  const formatted = new Intl.NumberFormat(locale).format(rounded);
   const sym = CURRENCY_SYMBOLS[currency] || '₽';
   if (currency === 'USD' || currency === 'EUR') {
     return `${sym}${formatted}`;
@@ -51,21 +53,28 @@ export function formatDurationHMS(totalSeconds: number): string {
 
 export function translateChannel(channel: 'Звонок' | 'Переписка', lang: AppLanguage): string {
   if (lang === 'ru') return channel;
-  return channel === 'Звонок' ? 'Phone Call' : 'Chat / WA';
+  if (lang === 'hy') return channel === 'Звонок' ? 'Զանգ' : 'Նամակագրություն';
+  return channel === 'Звонок' ? 'Phone Call' : 'Social / Chat';
 }
 
 export function translateDateLabel(dateLabel: string, lang: AppLanguage): string {
   if (lang === 'ru') return dateLabel;
+  if (lang === 'hy') return dateLabel === 'Сегодня' ? 'Այսօր' : dateLabel;
   return dateLabel === 'Сегодня' ? 'Today' : dateLabel;
 }
 
 export function translateSpeaker(speaker: 'Клиент' | 'Администратор', lang: AppLanguage): string {
   if (lang === 'ru') return speaker;
+  if (lang === 'hy') return speaker === 'Клиент' ? 'Հաճախորդ' : 'Ադմին';
   return speaker === 'Клиент' ? 'Client' : 'Admin';
 }
 
 const EN_SAMPLE_COMPANIES: Record<string, string> = {
   'company-main-1': 'Main Branch',
+};
+
+const HY_SAMPLE_COMPANIES: Record<string, string> = {
+  'company-main-1': 'Հիմնական մասնաճյուղ',
 };
 
 const EN_SAMPLE_RULES: Record<string, { title: string; description: string }> = {
@@ -86,8 +95,31 @@ const EN_SAMPLE_RULES: Record<string, { title: string; description: string }> = 
     description: 'Clarify client goals and explain what is included and warranty/terms before naming a price.',
   },
   'rule-5': {
-    title: 'Collect contact or send an estimate via messenger if hesitant',
-    description: 'Never let a lead go empty-handed: offer a waitlist spot, messenger estimate, or follow-up callback.',
+    title: 'Collect contact or send an estimate via messenger/social DM if hesitant',
+    description: 'Never let a lead go empty-handed: offer a waitlist spot, a quote via social media or messenger (Instagram, Telegram, WhatsApp, etc.), or a follow-up callback.',
+  },
+};
+
+const HY_SAMPLE_RULES: Record<string, { title: string; description: string }> = {
+  'rule-1': {
+    title: 'Զանգի սկզբում նշել անունը և ընկերության անվանումը',
+    description: 'Ադմինիստրատորը պետք է ողջունի հաճախորդին, ներկայանա անունով և նշի ընկերության անունը:',
+  },
+  'rule-2': {
+    title: 'Առաջարկել անվճար խորհրդատվություն, դիագնոստիկա կամ առաջին քայլ',
+    description: 'Եթե հաճախորդը կասկածում է կամ հարցնում է հստակ գինը, հրավիրել անվճար նախնական գնահատման:',
+  },
+  'rule-3': {
+    title: 'Առաջարկել երկու հստակ ժամ ընտրության համար',
+    description: '«Զանգահարեք երբ հարմար է» արտահայտության փոխարեն ամրագրել հանդիպում երկու տարբերակով՝ օրինակ «վաղը՝ 11:00-ին կամ 16:30-ին»:',
+  },
+  'rule-4': {
+    title: 'Չասել «մերկ» գին առանց մանրամասների և արժեքի հստակեցման',
+    description: 'Մինչ գինը հայտնելը ճշտել հաճախորդի խնդիրը, ներկայացնել ծառայության կազմն ու երաշխիքները:',
+  },
+  'rule-5': {
+    title: 'Վերցնել կոնտակտ կամ ուղարկել հաշվարկ սոցցանցով / մեսենջերով',
+    description: 'Հաճախորդին բաց չթողնել առանց այլընտրանքի՝ առաջարկել սպասման ցուցակ, հաշվարկ Instagram, Telegram, WhatsApp կամ այլ մեսենջերով կամ հետադարձ զանգ:',
   },
 };
 
@@ -95,11 +127,18 @@ export function localizeCompanyName(company: CompanyProfile, lang: AppLanguage):
   if (lang === 'en' && company.name === 'Основной филиал') {
     return EN_SAMPLE_COMPANIES[company.id] || 'Main Branch';
   }
+  if (lang === 'hy' && company.name === 'Основной филиал') {
+    return HY_SAMPLE_COMPANIES[company.id] || 'Հիմնական մասնաճյուղ';
+  }
   return company.name;
 }
 
 export function localizeRule(rule: ChecklistRule, lang: AppLanguage): ChecklistRule {
   if (lang === 'ru') return rule;
+  if (lang === 'hy') {
+    const hy = HY_SAMPLE_RULES[rule.id];
+    return hy ? { ...rule, title: hy.title, description: hy.description } : rule;
+  }
   const en = EN_SAMPLE_RULES[rule.id];
   return en ? { ...rule, title: en.title, description: en.description } : rule;
 }
@@ -125,13 +164,17 @@ export const TRANSLATIONS = {
       settings: 'Настройки',
       launchDemo: 'Запустить демо',
       newAudit: 'Новый аудит',
+      loginBtn: 'Войти',
+      loginCabinetBtn: 'Войти в кабинет',
+      logoutBtn: 'Выйти',
+      adminAllBadge: 'Все компании (Admin)',
     },
     landing: {
       badge: 'AI-платформа контроля качества и выручки',
       heroTitleStart: 'Узнайте за 5 минут, сколько денег теряют ваши администраторы',
-      heroTitleGradient: 'на звонках и в WhatsApp',
+      heroTitleGradient: 'на звонках и в соцсетях/мессенджерах',
       heroSubtitle:
-        'RevCall автоматически расшифровывает разговоры, проверяет соблюдение скрипта по вашему чек-листу и присылает мгновенную тревогу в Telegram, когда целевой клиент уходит без записи.',
+        'RevCall автоматически анализирует звонки и переписки в мессенджерах и соцсетях (Instagram, Telegram, WhatsApp и др.), проверяет соблюдение скрипта по вашему чек-листу и присылает мгновенную тревогу в Telegram, когда клиент уходит без записи.',
       btnLaunchDemo: 'Запустить демо',
       btnCalcLosses: 'Рассчитать потери',
       trustLine: 'Отделы продаж · Сервисы · Клиники и салоны · Запуск за 5 минут без интеграции CRM',
@@ -151,7 +194,7 @@ export const TRANSLATIONS = {
         {
           num: '01',
           title: 'Пакетная загрузка до 15 звонков',
-          desc: 'Перетащите записи MP3/WAV или переписки из мессенджеров — RevCall последовательно расшифрует и оценит каждое обращение.',
+          desc: 'Перетащите записи MP3/WAV или вставьте переписки из мессенджеров и соцсетей (Instagram, Telegram, WhatsApp и др.) — RevCall последовательно оценит каждое обращение.',
         },
         {
           num: '02',
@@ -167,7 +210,7 @@ export const TRANSLATIONS = {
       calcTitle: 'Калькулятор упущенной выгоды',
       calcSubtitle: 'Оцените, сколько выручки теряет ваш бизнес ежемесячно на этапе первого контакта.',
       calcDaysNote: 'Расчёт за 30 рабочих дней',
-      calcCallsLabel: 'Обращений в день (звонки + WhatsApp)',
+      calcCallsLabel: 'Обращений в день (звонки и соцсети/мессенджеры)',
       calcCheckLabel: 'Средний чек клиента',
       calcLossLabel: 'Примерный % потерь админами',
       calcPerDay: '/ день',
@@ -190,7 +233,7 @@ export const TRANSLATIONS = {
           featured: false,
           limits: [
             'До 300 звонков и переписок в месяц',
-            'Аудит аудио MP3/WAV и диалогов WhatsApp',
+            'Аудит звонков (MP3/WAV) и переписок в мессенджерах и соцсетях (Instagram, Telegram, WhatsApp и др.)',
             'Базовый чек-лист оценки администратора',
             'Уведомления о сливе в Telegram',
           ],
@@ -240,6 +283,7 @@ export const TRANSLATIONS = {
       autosaveNote: 'История звонков хранится в облачной БД Supabase',
       syncCallsBtn: 'Обновить из Supabase',
       syncingCalls: 'Синхронизация...',
+      adminAllView: 'Режим администратора: показаны звонки всех компаний',
     },
     shift: {
       title: 'Рабочая смена администратора',
@@ -304,9 +348,9 @@ export const TRANSLATIONS = {
     },
     upload: {
       title: 'Анализ звонков и переписок',
-      subtitle: 'Перетащите до 15 аудиозаписей MP3/WAV за один раз или вставьте текст переписки.',
+      subtitle: 'Перетащите до 15 аудиозаписей MP3/WAV или вставьте переписку из любой соцсети или мессенджера (Instagram, Telegram, WhatsApp и др.).',
       tabAudio: 'Пакет аудио (до 15)',
-      tabText: 'Текст переписки',
+      tabText: 'Переписка (соцсети/чаты)',
       queueLabel: (count: number, max: number) => `Очередь: ${count} из ${max} файлов`,
       addMore: '+ Добавить ещё',
       clearQueue: 'Очистить',
@@ -317,9 +361,9 @@ export const TRANSLATIONS = {
       dropSub: 'MP3, WAV, M4A, OGG до 25 МБ каждый · последовательный анализ',
       chooseFiles: 'Выбрать файлы (до 15 шт.)',
       limitWarn: (max: number) => `Можно загрузить до ${max} аудиофайлов за один запуск. Лишние файлы пропущены.`,
-      textLabel: 'Расшифровка звонка или текст переписки',
+      textLabel: 'Расшифровка звонка или переписка из любой соцсети / мессенджера',
       insertSample: 'Подставить пример текста',
-      textPlaceholder: 'Вставьте диалог Клиента и Администратора из WhatsApp, Telegram или CRM...',
+      textPlaceholder: 'Вставьте скопированный диалог Клиента и Администратора из любой соцсети или мессенджера (Instagram, Telegram, WhatsApp, ВКонтакте, чат сайта, CRM)...',
       avgCheckLabel: 'Средний чек',
       currencyLabel: 'Валюта',
       avgCheckHint: 'ИИ опирается на этот средний чек при оценке упущенной выручки с каждого слитого клиента.',
@@ -453,7 +497,7 @@ export const TRANSLATIONS = {
         'Нажмите «Отправить тестовое сообщение в Telegram» — после этого тревоги по упущенным лидам и итоги смен будут уходить автоматически.',
       ],
       androidTitle: 'API-эндпоинт для Android-агента',
-      androidSubtitle: 'Укажите этот URL в Android-приложении записи звонков для автоматической отправки аудиофайлов (.m4a, .mp3, .amr, .wav) на аудит в Gemini 2.5 Flash и сохранения в Supabase.',
+      androidSubtitle: 'Укажите этот URL в Android-приложении записи звонков для автоматической отправки аудиофайлов (.m4a, .mp3, .amr, .wav) на аудит в Gemini 3.0 Flash и сохранения в Supabase.',
       androidUrlLabel: 'URL эндпоинта (POST multipart/form-data)',
       copyUrlBtn: 'Копировать URL',
       copiedUrlBtn: 'URL скопирован',
@@ -499,6 +543,22 @@ export const TRANSLATIONS = {
       toHome: 'На главную',
       promptLink: 'Системный промпт ИИ',
     },
+    auth: {
+      modalTitle: 'Вход в Личный кабинет',
+      modalSubtitle: 'Авторизуйтесь для доступа к истории звонков, аналитике выручки, настройкам Telegram и API-ключам.',
+      loginLabel: 'Логин / Название компании',
+      loginPlaceholder: 'Например: TopGarage или admin',
+      passwordLabel: 'Пароль',
+      passwordPlaceholder: 'Введите пароль доступа',
+      showPassword: 'Показать пароль',
+      hidePassword: 'Скрыть пароль',
+      submitBtn: 'Войти в кабинет',
+      cancelBtn: 'Отмена',
+      invalidError: 'Неверный логин или пароль доступа',
+      adminHint: 'Для просмотра звонков всех компаний используйте логин admin, или введите название вашей компании для фильтрации данных.',
+      lockedTitle: 'Доступ к Личному кабинету ограничен',
+      lockedSubtitle: 'Войдите в систему, чтобы открыть дашборд, историю звонков из Supabase и настройки интеграций.',
+    },
   },
   en: {
     nav: {
@@ -512,13 +572,17 @@ export const TRANSLATIONS = {
       settings: 'Settings',
       launchDemo: 'Launch Demo',
       newAudit: 'New Audit',
+      loginBtn: 'Sign In',
+      loginCabinetBtn: 'Sign In to Workspace',
+      logoutBtn: 'Sign Out',
+      adminAllBadge: 'All Companies (Admin)',
     },
     landing: {
       badge: 'AI Revenue & Call Quality Intelligence',
       heroTitleStart: 'See in 5 minutes how much revenue your front desk loses',
-      heroTitleGradient: 'on phone calls and WhatsApp',
+      heroTitleGradient: 'on calls and messages across social media & messengers',
       heroSubtitle:
-        'RevCall transcribes incoming calls automatically, scores every conversation against your custom checklist, and sends instant Telegram alerts whenever a qualified lead hangs up unbooked.',
+        'RevCall automatically analyzes calls and messages across social media & messengers (Instagram, Telegram, WhatsApp, etc.), scores every conversation against your custom checklist, and sends instant Telegram alerts whenever a qualified lead hangs up unbooked.',
       btnLaunchDemo: 'Launch Demo',
       btnCalcLosses: 'Calculate Losses',
       trustLine: 'Sales Teams · Service Centers · Clinics & Salons · Ready in 5 minutes without CRM setup',
@@ -538,7 +602,7 @@ export const TRANSLATIONS = {
         {
           num: '01',
           title: 'Batch Upload up to 15 Calls',
-          desc: 'Drag and drop MP3/WAV recordings or WhatsApp transcripts — RevCall transcribes and audits each lead sequentially.',
+          desc: 'Drag and drop MP3/WAV recordings or paste chats from social media & messengers (Instagram, Telegram, WhatsApp, etc.) — RevCall audits each lead sequentially.',
         },
         {
           num: '02',
@@ -554,7 +618,7 @@ export const TRANSLATIONS = {
       calcTitle: 'Lost Revenue Calculator',
       calcSubtitle: 'Estimate how much monthly revenue leaks at the front desk before appointments are ever booked.',
       calcDaysNote: 'Based on 30 operating days / mo',
-      calcCallsLabel: 'Daily inquiries (calls + WhatsApp)',
+      calcCallsLabel: 'Daily inquiries (calls & social media / messengers)',
       calcCheckLabel: 'Average ticket value',
       calcLossLabel: 'Estimated lead leakage rate',
       calcPerDay: '/ day',
@@ -577,7 +641,7 @@ export const TRANSLATIONS = {
           featured: false,
           limits: [
             'Up to 300 calls & chats per month',
-            'MP3/WAV audio & WhatsApp transcript audits',
+            'Audit calls and messages across social media & messengers (Instagram, Telegram, WhatsApp, etc.)',
             'Standard front-desk QA checklist',
             'Real-time Telegram lost-lead alerts',
           ],
@@ -627,6 +691,7 @@ export const TRANSLATIONS = {
       autosaveNote: 'Call history is synced with Supabase cloud database',
       syncCallsBtn: 'Sync Supabase',
       syncingCalls: 'Syncing...',
+      adminAllView: 'Admin mode: showing calls across all companies',
     },
     shift: {
       title: 'Admin Shift Control',
@@ -691,9 +756,9 @@ export const TRANSLATIONS = {
     },
     upload: {
       title: 'Audit Calls & Conversations',
-      subtitle: 'Drag and drop up to 15 MP3/WAV recordings at once or paste a chat transcript for sequential AI review.',
+      subtitle: 'Drag and drop up to 15 MP3/WAV recordings or paste a copied chat from any social network or messenger (Instagram, Telegram, WhatsApp, etc.).',
       tabAudio: 'Batch Audio (up to 15)',
-      tabText: 'Chat Transcript',
+      tabText: 'Social / Chat',
       queueLabel: (count: number, max: number) => `Queue: ${count} of ${max} files`,
       addMore: '+ Add more',
       clearQueue: 'Clear',
@@ -704,9 +769,9 @@ export const TRANSLATIONS = {
       dropSub: 'MP3, WAV, M4A, OGG up to 25 MB each · sequential AI audit',
       chooseFiles: 'Select Files (up to 15)',
       limitWarn: (max: number) => `Maximum ${max} audio files per batch. Extra files were skipped.`,
-      textLabel: 'Call transcript or WhatsApp / Telegram chat',
+      textLabel: 'Call transcript or chat from any social network / messenger',
       insertSample: 'Load Sample Text',
-      textPlaceholder: 'Paste Client & Admin conversation from WhatsApp, Telegram, or CRM...',
+      textPlaceholder: 'Paste a copied Client & Admin conversation from any social media or messenger (Instagram Direct, Telegram, WhatsApp, Facebook, live chat, or CRM)...',
       avgCheckLabel: 'Average Ticket',
       currencyLabel: 'Currency',
       avgCheckHint: 'Gemini uses this average ticket and currency to calculate potential lost revenue for each missed client.',
@@ -840,7 +905,7 @@ export const TRANSLATIONS = {
         'Click "Send Test Message to Telegram" — all future lost leads and shift summaries will be delivered automatically.',
       ],
       androidTitle: 'Android Agent API Endpoint',
-      androidSubtitle: 'Configure this endpoint in your Android call recorder app to upload audio (.m4a, .mp3, .amr, .wav) directly to Gemini 2.5 Flash audit & Supabase.',
+      androidSubtitle: 'Configure this endpoint in your Android call recorder app to upload audio (.m4a, .mp3, .amr, .wav) directly to Gemini 3.0 Flash audit & Supabase.',
       androidUrlLabel: 'Endpoint URL (POST multipart/form-data)',
       copyUrlBtn: 'Copy URL',
       copiedUrlBtn: 'URL Copied',
@@ -885,6 +950,430 @@ export const TRANSLATIONS = {
       toDash: 'Open Dashboard',
       toHome: 'Back to Home',
       promptLink: 'AI System Prompt',
+    },
+    auth: {
+      modalTitle: 'Workspace Sign In',
+      modalSubtitle: 'Sign in to access call audit history, revenue analytics, Telegram alerts, and API configuration.',
+      loginLabel: 'Login / Company Name',
+      loginPlaceholder: 'e.g. TopGarage or admin',
+      passwordLabel: 'Password',
+      passwordPlaceholder: 'Enter access password',
+      showPassword: 'Show password',
+      hidePassword: 'Hide password',
+      submitBtn: 'Sign In to Dashboard',
+      cancelBtn: 'Cancel',
+      invalidError: 'Invalid login or access password',
+      adminHint: 'Sign in as admin to view all companies, or enter your company name to view only your calls.',
+      lockedTitle: 'Workspace Access Restricted',
+      lockedSubtitle: 'Sign in to unlock the call audit dashboard, Supabase history, and integration settings.',
+    },
+  },
+  hy: {
+    nav: {
+      landing: 'Գլխավոր',
+      dashboard: 'Վահանակ',
+      shift: 'Հերթափոխ',
+      shiftActiveBadge: 'Ակտիվ հերթափոխ',
+      calculator: 'Հաշվիչ',
+      pricing: 'Սակագներ',
+      checklist: 'Ստուգացուցակ',
+      settings: 'Կարգավորումներ',
+      launchDemo: 'Փորձել դեմոն',
+      newAudit: 'Նոր աուդիտ',
+      loginBtn: 'Մուտք',
+      loginCabinetBtn: 'Մուտք անձնական գրասենյակ',
+      logoutBtn: 'Ելք',
+      adminAllBadge: 'Բոլոր ընկերությունները (Admin)',
+    },
+    landing: {
+      badge: 'AI հարթակ որակի և հասույթի վերահսկման համար',
+      heroTitleStart: 'Պարզեք 5 րոպեում, թե որքան գումար են կորցնում ձեր ադմինիստրատորները',
+      heroTitleGradient: 'զանգերի և սոցցանցերի ու մեսենջերների միջոցով',
+      heroSubtitle:
+        'RevCall-ը ավտոմատ վերլուծում է զանգեր և նամակագրություններ սոցցանցերում ու մեսենջերներում (Instagram, Telegram, WhatsApp և այլն), ստուգում սկրիպտի պահպանումը և վայրկենապես ահազանգում Telegram-ում, երբ հաճախորդը հեռանում է առանց գրանցման։',
+      btnLaunchDemo: 'Փորձել դեմոն',
+      btnCalcLosses: 'Հաշվել կորուստները',
+      trustLine: 'Վաճառքի բաժիններ · Սերվիսներ · Կլինիկաներ և սրահներ · Մեկնարկը 5 րոպեում առանց CRM ինտեգրման',
+      heroPreviewHeader: 'Կենդանի ծանուցում Telegram-ում',
+      heroPreviewSub: '@RevCallOwnerBot · 12 վրկ առաջ',
+      heroPreviewSimulate: 'Ստուգել ահազանգը',
+      heroPreviewStateLost: 'Կորցրած լիդ',
+      heroPreviewStateSaved: 'Փրկված գործարք',
+      heroPreviewCallLabel: 'Մուտքային զանգ (02:18)',
+      heroPreviewClient: 'Դմիտրի Կ. · Համալիր ծառայության հարցում',
+      heroPreviewScore: 'Ադմինի գնահատականը՝ 3 / 10',
+      heroPreviewLoss: 'Հնարավոր կորուստ՝ -68 000 ₽',
+      heroPreviewReason: 'Մերժում «այսօր տեղ չկա»՝ առանց այլընտրանքի կամ սպասման ցուցակի առաջարկի։',
+      heroPreviewSavedText: 'Մենեջերը հետ զանգահարեց RevCall ահազանգից 9 րոպե անց և գրանցեց հաճախորդին վաղը 10:30 (+68 000 ₽)։',
+      heroPreviewOpenDash: 'Բացել վահանակում →',
+      steps: [
+        {
+          num: '01',
+          title: 'Մինչև 15 զանգի խմբային վերբեռնում',
+          desc: 'Քաշեք MP3/WAV ձայնագրությունները կամ տեղադրեք նամակագրությունները սոցցանցերից ու մեսենջերներից (Instagram, Telegram, WhatsApp և այլն) — RevCall-ը կվերլուծի յուրաքանչյուր դիմում։',
+        },
+        {
+          num: '02',
+          title: 'Աուդիտ ձեր ստուգացուցակով',
+          desc: 'Սահմանեք պարտադիր կանոններ՝ նշել անունը, առաջարկել անվճար խորհրդատվություն, առաջարկել երկու հստակ ժամ։',
+        },
+        {
+          num: '03',
+          title: 'Հաճախորդների վերադարձ Telegram-ով',
+          desc: 'Ակնթարթային ծանուցում սեփականատիրոջը կորցրած լիդի դեպքում և հաշվետվություն յուրաքանչյուր հերթափոխի ավարտին։',
+        },
+      ],
+      calcTitle: 'Կորցրած շահույթի հաշվիչ',
+      calcSubtitle: 'Գնահատեք, թե որքան ամսական հասույթ է կորցնում ձեր բիզնեսը առաջին շփման փուլում։',
+      calcDaysNote: 'Հաշվարկը 30 աշխատանքային օրվա համար է',
+      calcCallsLabel: 'Օրական դիմումներ (զանգեր և նամակագրություններ սոցցանցերում ու մեսենջերներում)',
+      calcCheckLabel: 'Հաճախորդի միջին չեկը',
+      calcLossLabel: 'Ադմինների կորստի մոտավոր %',
+      calcPerDay: '/ օր',
+      calcMonthlyLossTitle: 'Ամսական կորցրած հասույթ',
+      calcMonthlyLostLeads: (lost: number, total: number) =>
+        `Ամսական ${total} դիմումից կորչում է ~${lost} հաճախորդ`,
+      calcRecoveryTitle: 'Վերադարձի ներուժը RevCall-ով (~45%)',
+      calcPerMonth: '/ ամիս',
+      calcCta: 'Փորձել անվճար վահանակում',
+      pricingTitle: 'Թափանցիկ սակագներ բիզնեսի համար',
+      pricingSubtitle: 'Փակվում է ընդամենը մեկ վերադարձված հաճախորդով։ Սկսեք մաքուր էջից ձեր ձայնագրություններով։',
+      pricingPopular: 'Հաճախ ընտրվող',
+      pricingCta: 'Փորձել անվճար',
+      plans: [
+        {
+          name: 'Start',
+          price: '$49',
+          cadence: 'ամսական',
+          audience: '1 տեղական մասնաճյուղի համար',
+          featured: false,
+          limits: [
+            'Մինչև 300 զանգ և նամակագրություն ամսական',
+            'Վերլուծություն՝ զանգեր և նամակագրություններ սոցցանցերում ու մեսենջերներում (Instagram, Telegram, WhatsApp և այլն)',
+            'Հիմնական ստուգացուցակ ադմինների համար',
+            'Կորցրած լիդերի Telegram ծանուցումներ',
+          ],
+        },
+        {
+          name: 'Pro',
+          price: '$79',
+          cadence: 'ամսական',
+          audience: 'Ակտիվ վաճառքի թիմերի և կլինիկաների համար',
+          featured: true,
+          limits: [
+            'Մինչև 1 200 դիմում ամսական',
+            'Մինչև 15 աուդիոֆայլի միաժամանակյա վերբեռնում',
+            'Հերթափոխների վերահսկում թայմերով և պատմությամբ',
+            'Օրվա ամփոփում և PDF արտահանում',
+          ],
+        },
+        {
+          name: 'Business',
+          price: '$149',
+          cadence: 'ամսական',
+          audience: 'Ցանցերի և կառավարող ընկերությունների համար',
+          featured: false,
+          limits: [
+            'Մինչև 5 000 դիմում ամսական',
+            'Անսահմանափակ ընկերություններ և մասնաճյուղեր',
+            'Առանձին Telegram-բոտեր յուրաքանչյուր սեփականատիրոջ համար',
+            'Gemini AI առաջնահերթ մշակում',
+          ],
+        },
+      ],
+    },
+    dashboard: {
+      title: 'Զանգերի և հասույթի աուդիտի կենտրոն',
+      profileLabel: 'Պրոֆիլ',
+      baseCheck: 'Միջին չեկ',
+      newProfileBtn: 'Նոր',
+      deleteProfileTitle: 'Ջնջել ընթացիկ պրոֆիլը',
+      dailySummaryBtn: 'Օրվա ամփոփում',
+      exportPdfBtn: 'Արտահանել PDF',
+      exportingPdf: 'PDF գեներացում...',
+      pdfDownloaded: 'PDF-ը ներբեռնված է',
+      tabDashboard: 'Վահանակ',
+      tabShift: 'Հերթափոխ',
+      tabChecklist: 'Ստուգացուցակ',
+      tabSettings: 'Կարգավորումներ',
+      autosaveNote: 'Զանգերի պատմությունը պահվում է Supabase ամպային բազայում',
+      syncCallsBtn: 'Թարմացնել Supabase-ից',
+      syncingCalls: 'Սինխրոնիզացում...',
+      adminAllView: 'Ադմինի ռեժիմ՝ ցուցադրվում են բոլոր ընկերությունների զանգերը',
+    },
+    shift: {
+      title: 'Ադմինիստրատորի աշխատանքային հերթափոխ',
+      subtitle: 'Գրանցեք հերթափոխի ժամանակը, հետևեք ցուցանիշներին իրական ժամանակում և ուղարկեք ամփոփ հաշվետվությունը սեփականատիրոջը Telegram-ով։',
+      statusActive: 'Հերթափոխը ակտիվ է',
+      statusIdle: 'Հերթափոխը սկսված չէ',
+      timerLabel: 'Ընթացիկ հերթափոխի տևողությունը',
+      startedAtLabel: 'Սկիզբը',
+      adminLabel: 'Հերթափոխի ադմինիստրատորը',
+      adminPlaceholder: 'Օրինակ՝ Աննա',
+      startBtn: 'Սկսել հերթափոխը',
+      endBtn: 'Ավարտել հերթափոխը',
+      endingBtn: 'Հաշվետվության կազմում...',
+      currentMetricsTitle: 'Ընթացիկ հերթափոխի ցուցանիշները',
+      metricCalls: 'Դիմումներ հերթափոխում',
+      metricAvgScore: 'Միջին գնահատական',
+      metricLostLeads: 'Կորցրած լիդեր',
+      metricLostRev: 'Կորուստ հերթափոխում',
+      historyTitle: 'Հերթափոխների պատմություն',
+      historySubtitle: 'Ավարտված աշխատանքային հերթափոխների ավտոմատ հաշվետվությունները։',
+      historyEmptyTitle: 'Ավարտված հերթափոխներ դեռ չկան',
+      historyEmptySub: 'Սկսեք հերթափոխը, մշակեք զանգեր կամ նամակագրություններ և սեղմեք «Ավարտել հերթափոխը»։',
+      colCompany: 'Ընկերություն',
+      colAdmin: 'Ադմին',
+      colPeriod: 'Ժամանակահատված',
+      colDuration: 'Տևողություն',
+      colCalls: 'Դիմումներ',
+      colScore: 'Միջ. գնահ.',
+      colLost: 'Կորցրած',
+      colLoss: 'Կորուստ',
+      colTelegram: 'Telegram',
+      tgSent: 'Ուղարկված է',
+      tgPreview: 'Միայն պատմության մեջ',
+      tgError: 'Ուղարկման սխալ',
+      lastReportToast: 'Հերթափոխն ավարտված է, հաշվետվությունը պահպանված է։',
+      lastReportSentToast: 'Հերթափոխն ավարտված է, հաշվետվությունն ուղարկված է Telegram-ով։',
+      clearHistory: 'Մաքրել պատմությունը',
+      authTitle: 'Հերթափոխի մուտքի թույլտվություն',
+      authSubtitle: 'Մուտքագրեք ընկերության անվանումը և մուտքի գաղտնաբառը՝ թայմերը գործարկելու համար։',
+      companyNameLabel: 'Ընկերության անվանումը',
+      companyNamePlaceholder: 'Օրինակ՝ TopGarage',
+      passwordLabel: 'Մուտքի գաղտնաբառ',
+      passwordPlaceholder: 'Մուտքագրեք գաղտնաբառը',
+      showPassword: 'Ցուցադրել գաղտնաբառը',
+      hidePassword: 'Թաքցնել գաղտնաբառը',
+      loginStartBtn: 'Մուտք գործել և սկսել հերթափոխը',
+      invalidPasswordError: 'Սխալ հերթափոխի գաղտնաբառ',
+      invalidCompanyError: 'Ընկերության անվանումը պետք է ունենա առնվազն 2 նիշ',
+      activeCompanyLabel: 'Ընկերությունը հերթափոխում',
+    },
+    kpi: {
+      totalTitle: 'Ընդամենը դիմումներ այսօր',
+      callsLabel: 'Զանգեր',
+      chatsLabel: 'Նամակագրություն',
+      targetTitle: 'Թիրախային լիդեր',
+      bookedLabel: 'Հաջող գրանցում',
+      lostTitle: 'Կորցրած հաճախորդներ',
+      lostShareLabel: 'Կորստի տոկոս',
+      needsReview: 'Պահանջում է վերադարձ',
+      revenueTitle: 'Հնարավոր կորցրած հասույթ',
+      revenueSub: 'Նշված միջին չեկի հիման վրա',
+    },
+    upload: {
+      title: 'Զանգերի և նամակագրությունների աուդիտ',
+      subtitle: 'Քաշեք մինչև 15 MP3/WAV զանգ կամ տեղադրեք պատճենված նամակագրություն ցանկացած սոցցանցից կամ մեսենջերից (Instagram, Telegram, WhatsApp և այլն)։',
+      tabAudio: 'Աուդիո փաթեթ (մինչև 15)',
+      tabText: 'Նամակագրություն (սոցցանց/չատ)',
+      queueLabel: (count: number, max: number) => `Հերթում՝ ${count} / ${max} ֆայլ`,
+      addMore: '+ Ավելացնել',
+      clearQueue: 'Մաքրել',
+      processingQueue: (done: number, total: number) => `Մշակում՝ ${done} / ${total}`,
+      processedQueue: (done: number, total: number) => `Մշակված է՝ ${done} / ${total}`,
+      statusQueued: 'Հերթում',
+      dropTitle: 'Քաշեք մինչև 15 զանգի ձայնագրություն այստեղ',
+      dropSub: 'MP3, WAV, M4A, OGG մինչև 25 ՄԲ · հաջորդական AI վերլուծություն',
+      chooseFiles: 'Ընտրել ֆայլեր (մինչև 15)',
+      limitWarn: (max: number) => `Առավելագույնը ${max} աուդիոֆայլ մեկ մեկնարկի համար։`,
+      textLabel: 'Զանգի տեքստ կամ նամակագրություն ցանկացած սոցցանցից / մեսենջերից',
+      insertSample: 'Տեղադրել օրինակ',
+      textPlaceholder: 'Տեղադրեք պատճենված նամակագրությունը Հաճախորդի և Ադմինի միջև ցանկացած սոցցանցից կամ մեսենջերից (Instagram, Telegram, WhatsApp, Facebook, կայքի չատ, CRM)...',
+      avgCheckLabel: 'Միջին չեկ',
+      currencyLabel: 'Արժույթ',
+      avgCheckHint: 'Արհեստական բանականությունը հենվում է այս միջին չեկի վրա՝ կորցրած հասույթը հաշվելիս։',
+      submitIdle: 'Սկսել AI աուդիտը',
+      submitBatch: (n: number) => `Սկսել աուդիտը (${n} ֆայլ)`,
+      submitTextLoading: 'Gemini վերլուծություն...',
+      submitAudioLoading: (done: number, total: number) => `Հերթի մշակում (${done}/${total})...`,
+      checklistLink: (n: number) => `Ստուգացուցակ՝ ${n} կանոն`,
+      promptLink: 'AI պրոմպտ',
+    },
+    chart: {
+      title: 'Կորցրած հասույթի դինամիկան (վերջին 30 օր)',
+      subtitle: 'Վերջին ամսվա ընթացքում կորցրած թիրախային դիմումների օրական կորուստները։',
+      total30dLabel: '30 օրվա կորուստ',
+      peakDayLabel: 'Առավելագույն օր',
+      lostLeadsLabel: 'Կորցրած լիդեր',
+      seriesName: 'Կորցրած հասույթ',
+      emptyHint: 'Վերջին 30 օրում տվյալներ չկան — կատարեք աուդիտ գրաֆիկը տեսնելու համար',
+      tooltipLeads: (lost: number, total: number) => `Կորցրած՝ ${lost} / ${total} դիմումից`,
+    },
+    table: {
+      title: 'Վերլուծված դիմումներ',
+      subtitle: 'Սեղմեք տողի վրա՝ տեսնելու ադմինի սխալները, համառոտ երկխոսությունը և ուղարկելու Telegram-ում։',
+      searchPlaceholder: 'Որոնել անունով, հեռախոսով կամ բառերով...',
+      filterAll: 'Բոլորը',
+      filterLost: 'Կորցրած լիդեր',
+      filterLow: 'Ցածր գնահ. < 6',
+      emptyWorkspaceTitle: 'Դիմումների պատմությունը դեռ դատարկ է',
+      emptyWorkspaceSub: 'Վերբեռնեք զանգի ձայնագրություն կամ տեղադրեք նամակագրություն վերևում։',
+      emptyTitle: 'Ընտրված զտիչով դիմումներ չեն գտնվել',
+      emptySub: 'Զրոյացրեք զտիչը կամ վերբեռնեք նոր զանգեր։',
+      resetFilter: 'Զրոյացնել զտիչը',
+      colTime: 'Ժամ · Ալիք',
+      colClient: 'Հաճախորդ և հարցում',
+      colAdmin: 'Ադմին',
+      colScore: 'Գնահ.',
+      colStatus: 'Կարգավիճակ',
+      colLoss: 'Կորուստ',
+      colReason: 'Կորստի պատճառ / Արդյունք',
+      statusNonTarget: 'Ոչ թիրախային',
+      statusLost: 'Կորցրած',
+      statusBooked: 'Գրանցված',
+    },
+    drawer: {
+      adminScore: 'Ադմինի գնահատականը',
+      leadStatus: 'Լիդի կարգավիճակը',
+      lostRevenue: 'Կորցրած հասույթ',
+      targetTag: 'Թիրախային դիմում',
+      nonTargetTag: 'Ոչ պրոֆիլային հարցում',
+      baseCheckTag: 'Միջին չեկ',
+      statusNonTarget: 'Ոչ թիրախային',
+      statusLost: 'Կորցրած լիդ',
+      statusBooked: 'Գրանցված',
+      leakTitle: 'Հաճախորդի կորստի պատճառը',
+      outcomeTitle: 'Դիմումի արդյունքը',
+      mistakesTitle: 'Ադմինիստրատորի կոնկրետ սխալները',
+      noMistakes: 'Վաճառքի սկրիպտի էական խախտումներ չեն հայտնաբերվել։',
+      tgSectionTitle: 'Ծանուցում սեփականատիրոջը',
+      tgSectionSub: 'Համառոտ ամփոփում Telegram-ում ակնթարթային ուղարկման համար։',
+      tgGenerateBtn: 'Գեներացնել Telegram ծանուցում սեփականատիրոջ համար',
+      tgGenerating: 'Գեներացվում է Gemini-ում...',
+      tgPreviewLabel: 'Telegram հաղորդագրության նախադիտում',
+      copy: 'Պատճենել',
+      copied: 'Պատճենված է',
+      dialogueTitle: 'Համառոտ երկխոսություն',
+    },
+    tgWidget: {
+      title: 'Telegram-բոտի նախադիտում',
+      subConnected: 'Telegram API միացված է · ավտոուղարկում',
+      subPreview: '@RevCallOwnerBot · live նախադիտում',
+      emptyTitle: 'Ծանուցումների ժապավենը դատարկ է',
+      emptySub: 'Կորցրած լիդ հայտնաբերելիս կամ հերթափոխն ավարտելիս հաղորդագրությունը կհայտնվի այստեղ։',
+      scoreLabel: 'Գնահ.',
+      sentBadge: 'Ուղարկվել է TG',
+      errorBadge: 'TG API սխալ',
+      openBreakdown: 'Վերլուծություն',
+      footerHint: 'Ահազանգեր և հերթափոխներ',
+      editToken: 'Փոխել թոքենը',
+      connectBot: 'Միացնել բոտը →',
+    },
+    checklist: {
+      title: 'Ստուգացուցակի կարգավորումներ ադմինների համար',
+      subtitle: 'Սահմանեք կանոնները, որոնցով AI-ն ստուգում է յուրաքանչյուր զանգ և նամակագրություն։',
+      activeLabel: 'Ակտիվ',
+      criticalLabel: 'Կրիտիկական',
+      resetBtn: 'Վերականգնել ստանդարտը',
+      addFormTitle: 'Ավելացնել ստուգման կանոն',
+      ruleTitleLabel: 'Կանոնի ձևակերպում',
+      ruleTitlePlaceholder: 'Օրինակ՝ Առաջարկել երկու հստակ ժամ',
+      ruleDescLabel: 'Ստուգման չափանիշ AI-ի համար (ըստ ցանկության)',
+      ruleDescPlaceholder: 'Բացատրեք, թե ինչպես պետք է ադմինը կատարի այս քայլը...',
+      criticalCheckbox: 'Կրիտիկական կանոն (ավելի խիստ է ազդում գնահատականի վրա)',
+      addBtn: 'Ավելացնել կանոն',
+      presetsLabel: 'Արագ ավելացում',
+      addedLabel: 'Ավելացված է',
+      addLabel: '+ Ավելացնել',
+      emptyTitle: 'Ստուգացուցակում դեռ կանոններ չկան',
+      emptySub: 'Ավելացրեք կանոն ձախից կամ վերականգնեք հիմնականները։',
+      criticalBadge: 'Կրիտիկական կանոն',
+      normalBadge: 'Սովորական կանոն',
+      edit: 'Խմբագրել',
+      save: 'Պահպանել',
+      cancel: 'Չեղարկել',
+    },
+    tgSettings: {
+      title: 'Telegram Bot API կարգավորումներ',
+      subtitle: 'Լրացված բանալիների դեպքում RevCall-ը ավտոմատ ուղարկում է ծանուցում յուրաքանչյուր կորցրած լիդի և հերթափոխի ավարտի ժամանակ։',
+      statusActive: 'Ավտոուղարկումն ակտիվ է',
+      statusInactive: 'Նախադիտման ռեժիմ (բանալիները լրացված չեն)',
+      tokenLabel: 'Telegram Bot Token',
+      chatIdLabel: 'Սեփականատիրոջ Chat ID',
+      chatIdPlaceholder: 'Օրինակ՝ 412895631 կամ -100192837465',
+      saveBtn: 'Պահպանել կարգավորումները',
+      savedBtn: 'Պահպանված է',
+      testBtn: 'Ուղարկել թեստային հաղորդագրություն Telegram',
+      testingBtn: 'Ուղարկվում է Telegram...',
+      testSuccess: 'Թեստային հաղորդագրությունը հաջողությամբ ուղարկվեց։',
+      reportLanguageLabel: 'AI հաշվետվությունների լեզուն',
+      reportLanguageHint: 'Սահմանում է սխալների, պատճառների և Telegram-ծանուցումների լեզուն (RU / EN / HY)։',
+      reportLanguageOptions: {
+        auto: 'Ինչպես ինտերֆեյսի լեզուն',
+        ru: 'Русский',
+        en: 'English',
+        hy: 'Հայերեն',
+      },
+      guideTitle: 'Ինչպես միացնել 2 րոպեում',
+      guideSteps: [
+        'Բացեք @BotFather-ը Telegram-ում, ստեղծեք բոտ /newbot հրամանով և պատճենեք Bot Token-ը։',
+        'Սեղմեք /start ձեր ստեղծած բոտում (կամ ավելացրեք ղեկավարության խմբում)։',
+        'Իմացեք ձեր Chat ID-ն @userinfobot-ի միջոցով և տեղադրեք ձախ դաշտում։',
+        'Սեղմեք «Ուղարկել թեստային հաղորդագրություն» — այսուհետ ահազանգերը կգան ավտոմատ։',
+      ],
+      androidTitle: 'API հասցե Android-գործակալի համար',
+      androidSubtitle: 'Նշեք այս URL-ը Android զանգերի ձայնագրման հավելվածում՝ աուդիոֆայլերը (.m4a, .mp3, .amr, .wav) Gemini 3.0 Flash-ով ստուգելու և Supabase-ում պահելու համար։',
+      androidUrlLabel: 'Endpoint URL (POST multipart/form-data)',
+      copyUrlBtn: 'Պատճենել URL-ը',
+      copiedUrlBtn: 'URL-ը պատճենված է',
+      androidFieldsLabel: 'Պարտադիր դաշտերը՝',
+      androidFieldsNote: 'audio (ֆայլ), company_name (ընկերության անունը), phone (ըստ ցանկության), api_key (մուտքի բանալի կամ Authorization: Bearer)։',
+    },
+    dailySummary: {
+      title: 'Օրվա ամփոփում սեփականատիրոջ համար',
+      subtitle: 'Համալիր AI-հաշվետվություն հերթափոխի բոլոր դիմումների վերաբերյալ։',
+      loadingTitle: 'Gemini-ն կազմում է օրվա ամփոփումը...',
+      loadingSub: 'Վերլուծում ենք գնահատականները և կրկնվող սխալները։',
+      totalCalls: 'Ընդամենը դիմումներ',
+      lostLeads: 'Կորցրած լիդեր',
+      lostRevenue: 'Կորուստների գումար',
+      avgScore: 'Միջին գնահատական',
+      verdictTitle: 'Կառավարչական եզրակացություն',
+      topMistakesTitle: 'Օրվա գլխավոր սխալները',
+      actionPlanTitle: 'Գործողությունների պլան վաղվա համար',
+      tgTextTitle: 'Ամփոփման տեքստը Telegram-ի համար',
+      sendBtn: 'Ուղարկել ամփոփումը Telegram',
+      sendingBtn: 'Ուղարկվում է...',
+      close: 'Փակել',
+    },
+    companyModal: {
+      title: 'Ընկերության նոր պրոֆիլ',
+      nameLabel: 'Ընկերության կամ մասնաճյուղի անունը',
+      namePlaceholder: 'Օրինակ՝ Կենտրոնական մասնաճյուղ',
+      checkLabel: 'Սկզբնական միջին չեկ',
+      currencyLabel: 'Արժույթ',
+      cancel: 'Չեղարկել',
+      create: 'Ստեղծել պրոֆիլ',
+    },
+    promptModal: {
+      title: 'Gemini համակարգային հրահանգ աուդիտի համար',
+      subtitle: 'Փոխանցվում է որպես systemInstruction յուրաքանչյուր զանգի կամ նամակագրության վերլուծության ժամանակ։',
+      reset: 'Վերականգնել',
+      cancel: 'Չեղարկել',
+      save: 'Պահպանել',
+    },
+    footer: {
+      tagline: 'RevCall · Զանգերի AI-աուդիտ, հերթափոխների վերահսկում և հասույթի պաշտպանություն',
+      toDash: 'Անցնել վահանակ',
+      toHome: 'Գլխավոր էջ',
+      promptLink: 'AI համակարգային պրոմպտ',
+    },
+    auth: {
+      modalTitle: 'Մուտք անձնական գրասենյակ',
+      modalSubtitle: 'Մուտք գործեք՝ զանգերի պատմությունը, հասույթի վերլուծությունը, Telegram-ի և API-ի կարգավորումները տեսնելու համար։',
+      loginLabel: 'Մուտքանուն / Ընկերության անվանում',
+      loginPlaceholder: 'Օրինակ՝ TopGarage կամ admin',
+      passwordLabel: 'Գաղտնաբառ',
+      passwordPlaceholder: 'Մուտքագրեք մուտքի գաղտնաբառը',
+      showPassword: 'Ցուցադրել գաղտնաբառը',
+      hidePassword: 'Թաքցնել գաղտնաբառը',
+      submitBtn: 'Մուտք գրասենյակ',
+      cancelBtn: 'Չեղարկել',
+      invalidError: 'Սխալ մուտքանուն կամ մուտքի գաղտնաբառ',
+      adminHint: 'Բոլոր ընկերությունների զանգերը տեսնելու համար օգտագործեք admin մուտքանունը, կամ մուտքագրեք ձեր ընկերության անվանումը։',
+      lockedTitle: 'Մուտքը սահմանափակված է',
+      lockedSubtitle: 'Մուտք գործեք համակարգ՝ վահանակը, Supabase պատմությունը և կարգավորումները բացելու համար։',
     },
   },
 } as const;

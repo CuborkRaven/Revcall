@@ -71,9 +71,13 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
         message: hasTelegramConfig
           ? language === 'en'
             ? 'Daily summary sent to owner Telegram and added to live preview.'
+            : language === 'hy'
+            ? 'Օրվա ամփոփումը ուղարկվել է սեփականատիրոջ Telegram և ավելացվել նախադիտման մեջ։'
             : 'Вечерняя сводка отправлена в Telegram владельцу и добавлена в предпросмотр.'
           : language === 'en'
           ? 'Added to Telegram bot preview (enter Bot Token & Chat ID in Settings for real delivery).'
+          : language === 'hy'
+          ? 'Ավելացվել է Telegram բոտի նախադիտման մեջ (իրական ուղարկման համար նշեք Token-ը և Chat ID-ն Կարգավորումներում)։'
           : 'Сводка добавлена в предпросмотр Telegram-бота (укажите Token и Chat ID в Настройках для реальной доставки).',
       });
     } else {

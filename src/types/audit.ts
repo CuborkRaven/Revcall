@@ -1,4 +1,4 @@
-export type AppLanguage = 'ru' | 'en';
+export type AppLanguage = 'ru' | 'en' | 'hy';
 
 export type ReportLanguage = 'auto' | 'ru' | 'en' | 'hy';
 
@@ -9,6 +9,12 @@ export type AuditFilter = 'all' | 'lost' | 'low_score';
 export type AppScreen = 'landing' | 'dashboard';
 
 export type WorkspaceTab = 'dashboard' | 'shift' | 'checklist' | 'settings';
+
+export interface AuthSession {
+  isAuthenticated: boolean;
+  companyName: string;
+  role: 'admin' | 'company';
+}
 
 export interface DialogueTurn {
   speaker: 'Клиент' | 'Администратор';

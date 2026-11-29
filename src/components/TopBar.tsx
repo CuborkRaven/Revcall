@@ -1,7 +1,13 @@
 import React from 'react';
+import { Building2, LogIn, LogOut, Shield } from 'lucide-react';
 import { RevCallLogo } from './RevCallLogo';
 import { TRANSLATIONS } from '../i18n/translations';
-import type { AppLanguage, AppScreen, WorkspaceTab } from '../types/audit';
+import type {
+  AppLanguage,
+  AppScreen,
+  AuthSession,
+  WorkspaceTab,
+} from '../types/audit';
 
 interface TopBarProps {
   language: AppLanguage;
@@ -9,9 +15,12 @@ interface TopBarProps {
   activeScreen: AppScreen;
   activeTab: WorkspaceTab;
   isShiftActive: boolean;
+  authSession: AuthSession | null;
   onSelectScreen: (screen: AppScreen) => void;
   onSelectTab: (tab: WorkspaceTab) => void;
   onNewAuditClick: () => void;
+  onOpenLoginModal: () => void;
+  onLogout: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -20,11 +29,15 @@ export const TopBar: React.FC<TopBarProps> = ({
   activeScreen,
   activeTab,
   isShiftActive,
+  authSession,
   onSelectScreen,
   onSelectTab,
   onNewAuditClick,
+  onOpenLoginModal,
+  onLogout,
 }) => {
   const t = TRANSLATIONS[language].nav;
+  const isAuthenticated = Boolean(authSession?.isAuthenticated);
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#09090B]/85 backdrop-blur-2xl">
@@ -59,11 +72,15 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={() => {
+                if (!isAuthenticated) {
+                  onOpenLoginModal();
+                  return;
+                }
                 onSelectScreen('dashboard');
                 onSelectTab('dashboard');
               }}
               className={`whitespace-nowrap shrink-0 transition-colors hover:text-zinc-100 cursor-pointer ${
-                activeScreen === 'dashboard' && activeTab === 'dashboard'
+                isAuthenticated && activeScreen === 'dashboard' && activeTab === 'dashboard'
                   ? 'text-zinc-100'
                   : ''
               }`}
@@ -71,16 +88,31 @@ export const TopBar: React.FC<TopBarProps> = ({
               {t.dashboard}
             </button>
 
-            {activeScreen === 'landing' ? (
+            {activeScreen === 'landing' || !isAuthenticated ? (
               <>
-                <a
-                  href="#roi-calculator"
-                  className="whitespace-nowrap shrink-0 transition-colors hover:text-zinc-100"
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isAuthenticated) {
+                      onOpenLoginModal();
+                      return;
+                    }
+                    document
+                      .getElementById('roi-calculator')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="whitespace-nowrap shrink-0 transition-colors hover:text-zinc-100 cursor-pointer"
                 >
                   {t.calculator}
-                </a>
+                </button>
                 <a
                   href="#pricing"
+                  onClick={(e) => {
+                    if (!isAuthenticated) {
+                      e.preventDefault();
+                      onOpenLoginModal();
+                    }
+                  }}
                   className="whitespace-nowrap shrink-0 transition-colors hover:text-zinc-100"
                 >
                   {t.pricing}
@@ -120,15 +152,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           </nav>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          {isShiftActive && (
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          {isAuthenticated && isShiftActive && (
             <button
               type="button"
               onClick={() => {
                 onSelectScreen('dashboard');
                 onSelectTab('shift');
               }}
-              className="hidden sm:inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/25 cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/25 cursor-pointer"
             >
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
@@ -138,22 +170,26 @@ export const TopBar: React.FC<TopBarProps> = ({
             </button>
           )}
 
-          {/* Static-dimension GPU-transform RU / EN Switcher (zero layout shift) */}
+          {/* Static-dimension GPU-transform RU / EN / HY Switcher (zero layout shift) */}
           <div
             role="group"
             aria-label="Language switcher"
-            className="relative inline-flex h-9 w-24 shrink-0 items-center rounded-full border border-white/10 bg-white/[0.04] p-1 select-none"
+            className="relative inline-flex h-9 w-32 shrink-0 items-center rounded-full border border-white/10 bg-white/[0.04] p-1 select-none"
           >
             <span
               aria-hidden="true"
-              className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-indigo-500 shadow-[0_0_14px_rgba(99,102,241,0.45)] transition-transform duration-200 ease-out will-change-transform ${
-                language === 'en' ? 'translate-x-full' : 'translate-x-0'
+              className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(33.333%-3px)] rounded-full bg-indigo-500 shadow-[0_0_14px_rgba(99,102,241,0.45)] transition-transform duration-200 ease-out will-change-transform ${
+                language === 'en'
+                  ? 'translate-x-full'
+                  : language === 'hy'
+                  ? 'translate-x-[200%]'
+                  : 'translate-x-0'
               }`}
             />
             <button
               type="button"
               onClick={() => onChangeLanguage('ru')}
-              className={`relative z-10 h-full w-1/2 text-center text-xs font-semibold tracking-wide transition-colors duration-150 cursor-pointer ${
+              className={`relative z-10 h-full w-1/3 text-center text-xs font-semibold tracking-wide transition-colors duration-150 cursor-pointer ${
                 language === 'ru' ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
@@ -162,33 +198,76 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={() => onChangeLanguage('en')}
-              className={`relative z-10 h-full w-1/2 text-center text-xs font-semibold tracking-wide transition-colors duration-150 cursor-pointer ${
+              className={`relative z-10 h-full w-1/3 text-center text-xs font-semibold tracking-wide transition-colors duration-150 cursor-pointer ${
                 language === 'en' ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               EN
             </button>
+            <button
+              type="button"
+              onClick={() => onChangeLanguage('hy')}
+              className={`relative z-10 h-full w-1/3 text-center text-xs font-semibold tracking-wide transition-colors duration-150 cursor-pointer ${
+                language === 'hy' ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              HY
+            </button>
           </div>
 
-          {activeScreen === 'landing' ? (
+          {!isAuthenticated ? (
             <button
               type="button"
-              onClick={() => {
-                onSelectScreen('dashboard');
-                onSelectTab('dashboard');
-              }}
-              className="whitespace-nowrap shrink-0 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] transition-colors hover:bg-indigo-400 cursor-pointer sm:text-sm"
+              onClick={onOpenLoginModal}
+              className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] transition-colors hover:bg-indigo-400 cursor-pointer sm:text-sm"
             >
-              {t.launchDemo}
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.loginBtn}</span>
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={onNewAuditClick}
-              className="whitespace-nowrap shrink-0 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] transition-colors hover:bg-indigo-400 cursor-pointer sm:text-sm"
-            >
-              {t.newAudit}
-            </button>
+            <>
+              <div className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-200">
+                {authSession?.role === 'admin' ? (
+                  <Shield className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Building2 className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                )}
+                <span className="max-w-[140px] truncate">
+                  {authSession?.role === 'admin' ? t.adminAllBadge : authSession?.companyName}
+                </span>
+              </div>
+
+              {activeScreen === 'landing' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectScreen('dashboard');
+                    onSelectTab('dashboard');
+                  }}
+                  className="whitespace-nowrap shrink-0 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] transition-colors hover:bg-indigo-400 cursor-pointer sm:text-sm"
+                >
+                  {t.dashboard}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onNewAuditClick}
+                  className="whitespace-nowrap shrink-0 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] transition-colors hover:bg-indigo-400 cursor-pointer sm:text-sm"
+                >
+                  {t.newAudit}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onLogout}
+                title={t.logoutBtn}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{t.logoutBtn}</span>
+              </button>
+            </>
           )}
         </div>
       </div>

@@ -40,7 +40,11 @@ export const RevCallLogo: React.FC<RevCallLogoProps> = ({ language }) => {
           RevCall
         </span>
         <span className="mt-1 text-[10px] font-medium tracking-wide text-zinc-400">
-          {language === 'ru' ? 'ИИ-аудит звонков и выручки' : 'AI Revenue & Call Audit'}
+          {language === 'ru'
+            ? 'ИИ-аудит звонков и выручки'
+            : language === 'hy'
+            ? 'Զանգերի և հասույթի AI-աուդիտ'
+            : 'AI Revenue & Call Audit'}
         </span>
       </div>
     </div>

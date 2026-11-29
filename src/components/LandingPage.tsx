@@ -14,18 +14,40 @@ import type { AppLanguage } from '../types/audit';
 
 interface LandingPageProps {
   language: AppLanguage;
+  isAuthenticated: boolean;
   onGoToDashboard: () => void;
+  onRequireAuth: () => void;
 }
 
 function formatRub(amount: number, lang: AppLanguage): string {
-  const locale = lang === 'ru' ? 'ru-RU' : 'en-US';
+  const locale = lang === 'ru' ? 'ru-RU' : lang === 'hy' ? 'hy-AM' : 'en-US';
   return `${new Intl.NumberFormat(locale).format(Math.round(amount))} ₽`;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   language,
+  isAuthenticated,
   onGoToDashboard,
+  onRequireAuth,
 }) => {
+  const handleProtectedAction = () => {
+    if (!isAuthenticated) {
+      onRequireAuth();
+      return;
+    }
+    onGoToDashboard();
+  };
+
+  const handleCalculateLossesClick = () => {
+    if (!isAuthenticated) {
+      onRequireAuth();
+      return;
+    }
+    document.getElementById('roi-calculator')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  };
   const t = TRANSLATIONS[language].landing;
 
   const [callsPerDay, setCallsPerDay] = useState<number>(25);
@@ -70,19 +92,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <button
                 type="button"
-                onClick={onGoToDashboard}
+                onClick={handleProtectedAction}
                 className="inline-flex items-center gap-2.5 whitespace-nowrap rounded-2xl bg-indigo-500 px-6 py-3.5 text-sm font-semibold text-white shadow-[0_0_28px_rgba(99,102,241,0.4)] transition-all hover:bg-indigo-400 hover:-translate-y-0.5 cursor-pointer"
               >
                 <span>{t.btnLaunchDemo}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
-              <a
-                href="#roi-calculator"
-                className="inline-flex items-center gap-2 whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-3.5 text-sm font-medium text-zinc-200 backdrop-blur-xl transition-all hover:border-white/20 hover:bg-white/[0.06]"
+              <button
+                type="button"
+                onClick={handleCalculateLossesClick}
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-3.5 text-sm font-medium text-zinc-200 backdrop-blur-xl transition-all hover:border-white/20 hover:bg-white/[0.06] cursor-pointer"
               >
                 <Calculator className="h-4 w-4 text-zinc-400" aria-hidden="true" />
                 <span>{t.btnCalcLosses}</span>
-              </a>
+              </button>
             </div>
 
             <div className="mt-9 border-t border-white/10 pt-6 text-xs text-zinc-400">
@@ -188,7 +211,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={onGoToDashboard}
+                  onClick={handleProtectedAction}
                   className="font-semibold text-indigo-400 transition-colors hover:text-indigo-300 cursor-pointer"
                 >
                   {t.heroPreviewOpenDash}
@@ -343,7 +366,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               <button
                 type="button"
-                onClick={onGoToDashboard}
+                onClick={handleProtectedAction}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] transition-all hover:bg-indigo-400 cursor-pointer"
               >
                 <span>{t.calcCta}</span>
@@ -410,7 +433,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               <button
                 type="button"
-                onClick={onGoToDashboard}
+                onClick={handleProtectedAction}
                 className={`mt-8 w-full rounded-xl px-4 py-3 text-sm font-semibold transition-all cursor-pointer ${
                   plan.featured
                     ? 'bg-indigo-500 text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] hover:bg-indigo-400'
