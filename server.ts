@@ -266,7 +266,25 @@ async function startServer() {
     return res.json({ ok: true });
   });
 
-  app.post('/api/upload-call', upload.single('audio'), async (req, res) => {
+  app.options('/api/upload-call', (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key');
+    return res.status(200).json({ ok: true });
+  });
+
+  app.post('/api/upload-call', (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key');
+    upload.single('audio')(req, res, (err: unknown) => {
+      if (err) {
+        const message = err instanceof Error ? err.message : 'Invalid multipart/form-data payload.';
+        return res.status(400).json({ success: false, error: message });
+      }
+      return next();
+    });
+  }, async (req, res) => {
     try {
       const authHeader = String(req.headers.authorization || '').trim();
       const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
