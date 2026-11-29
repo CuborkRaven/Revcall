@@ -13,19 +13,19 @@
         },
         {
           "key": "Access-Control-Allow-Methods",
-          "value": "POST, GET, OPTIONS"
+          "value": "GET, POST, OPTIONS"
         },
         {
           "key": "Access-Control-Allow-Headers",
-          "value": "Content-Type, Authorization, X-API-Key, Accept, Origin, X-Requested-With"
+          "value": "Content-Type, Authorization, X-Requested-With, X-API-Key, Accept, Origin"
         }
       ]
     }
   ],
   "rewrites": [
     {
-      "source": "/api/upload-call/",
-      "destination": "/api/upload-call"
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
     },
     {
       "source": "/((?!api(?:/|$)).*)",

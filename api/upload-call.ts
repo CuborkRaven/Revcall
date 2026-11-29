@@ -54,10 +54,10 @@ type VercelLikeResponse = ServerResponse & {
 
 function setCorsHeaders(res: ServerResponse): void {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, X-API-Key, Accept, Origin, X-Requested-With'
+    'Content-Type, Authorization, X-Requested-With, X-API-Key, Accept, Origin'
   );
 }
 
@@ -185,12 +185,12 @@ export default async function handler(
   req: IncomingMessage,
   res: VercelLikeResponse
 ): Promise<void> {
-  setCorsHeaders(res);
-
   if (req.method === 'OPTIONS') {
     sendJson(res, 200, { ok: true });
     return;
   }
+
+  setCorsHeaders(res);
 
   if (req.method !== 'POST') {
     sendJson(res, 405, {
