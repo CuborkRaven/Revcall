@@ -137,10 +137,62 @@ Format requirements (4 concise blocks, zero fluff):
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
     });
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.0-flash',
-      contents: prompt,
-    });
+    const MODEL_CANDIDATES = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-4-hydrogen'];
+    const isModelNotFoundError = (err: unknown): boolean => {
+      const msg = err instanceof Error ? err.message : String(err || '');
+      const lower = msg.toLowerCase();
+      const status = (err as { status?: number })?.status;
+      return (
+        status === 404 ||
+        lower.includes('404') ||
+        lower.includes('not found') ||
+        lower.includes('is not supported for generatecontent')
+      );
+    };
+
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+    let lastError: unknown;
+    for (const model of MODEL_CANDIDATES) {
+      try {
+        response = await ai.models.generateContent({ model, contents: prompt });
+        break;
+      } catch (err) {
+        lastError = err;
+        if (!isModelNotFoundError(err)) throw err;
+      }
+    }
+
+    if (!response) {
+      try {
+        const pager = await ai.models.list();
+        for await (const m of pager) {
+          const name = (m.name || '').replace(/^models\//, '');
+          const actions = m.supportedActions || [];
+          if (
+            name &&
+            !MODEL_CANDIDATES.includes(name) &&
+            name.includes('gemini') &&
+            (actions.length === 0 || actions.includes('generateContent'))
+          ) {
+            try {
+              response = await ai.models.generateContent({ model: name, contents: prompt });
+              break;
+            } catch (err) {
+              lastError = err;
+              if (!isModelNotFoundError(err)) throw err;
+            }
+          }
+        }
+      } catch {
+        // ignore list fallback failure
+      }
+    }
+
+    if (!response) {
+      throw lastError instanceof Error
+        ? lastError
+        : new Error('No available Gemini model succeeded.');
+    }
 
     const telegramText = (response.text || '').trim();
     if (!telegramText) {

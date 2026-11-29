@@ -545,15 +545,78 @@ Audit Context:
         }. Set "channel" to "Переписка" (unless clearly a phone transcript) and return the complete structured JSON audit:\n\n${rawTranscriptText}`;
       }
 
-      const geminiResponse = await ai.models.generateContent({
-        model: 'gemini-3.0-flash',
-        contents,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: uploadAuditSchema,
-        },
-      });
+      const MODEL_CANDIDATES = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-4-hydrogen'];
+      const isModelNotFoundError = (err: unknown): boolean => {
+        const msg = err instanceof Error ? err.message : String(err || '');
+        const lower = msg.toLowerCase();
+        const status = (err as { status?: number })?.status;
+        return (
+          status === 404 ||
+          lower.includes('404') ||
+          lower.includes('not found') ||
+          lower.includes('is not supported for generatecontent')
+        );
+      };
+
+      let geminiResponse: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+      let lastModelError: unknown;
+      for (const model of MODEL_CANDIDATES) {
+        try {
+          geminiResponse = await ai.models.generateContent({
+            model,
+            contents,
+            config: {
+              systemInstruction,
+              responseMimeType: 'application/json',
+              responseSchema: uploadAuditSchema,
+            },
+          });
+          break;
+        } catch (err) {
+          lastModelError = err;
+          if (!isModelNotFoundError(err)) throw err;
+        }
+      }
+
+      if (!geminiResponse) {
+        try {
+          const pager = await ai.models.list();
+          for await (const m of pager) {
+            const name = (m.name || '').replace(/^models\//, '');
+            const actions = m.supportedActions || [];
+            if (
+              name &&
+              !MODEL_CANDIDATES.includes(name) &&
+              name.includes('gemini') &&
+              (actions.length === 0 || actions.includes('generateContent'))
+            ) {
+              try {
+                geminiResponse = await ai.models.generateContent({
+                  model: name,
+                  contents,
+                  config: {
+                    systemInstruction,
+                    responseMimeType: 'application/json',
+                    responseSchema: uploadAuditSchema,
+                  },
+                });
+                break;
+              } catch (err) {
+                lastModelError = err;
+                if (!isModelNotFoundError(err)) throw err;
+              }
+            }
+          }
+        } catch {
+          // ignore list fallback failure
+        }
+      }
+
+      if (!geminiResponse) {
+        throw lastModelError instanceof Error
+          ? lastModelError
+          : new Error('No available Gemini model succeeded.');
+      }
 
       const parsed = JSON.parse((geminiResponse.text || '{}').trim()) as {
         clientName?: string;

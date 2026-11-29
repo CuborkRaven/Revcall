@@ -406,6 +406,59 @@ export default async function handler(
       },
     });
 
+    const MODEL_CANDIDATES = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-4-hydrogen'];
+
+    const isModelNotFoundError = (err: unknown): boolean => {
+      const msg = err instanceof Error ? err.message : String(err || '');
+      const lower = msg.toLowerCase();
+      const status = (err as { status?: number })?.status;
+      return (
+        status === 404 ||
+        lower.includes('404') ||
+        lower.includes('not found') ||
+        lower.includes('is not supported for generatecontent')
+      );
+    };
+
+    const generateContentWithFallback = async (
+      request: Omit<Parameters<typeof ai.models.generateContent>[0], 'model'>
+    ) => {
+      let lastError: unknown;
+      for (const model of MODEL_CANDIDATES) {
+        try {
+          return await ai.models.generateContent({ ...request, model });
+        } catch (err) {
+          lastError = err;
+          if (!isModelNotFoundError(err)) throw err;
+        }
+      }
+      try {
+        const pager = await ai.models.list();
+        for await (const m of pager) {
+          const name = (m.name || '').replace(/^models\//, '');
+          const actions = m.supportedActions || [];
+          if (
+            name &&
+            !MODEL_CANDIDATES.includes(name) &&
+            name.includes('gemini') &&
+            (actions.length === 0 || actions.includes('generateContent'))
+          ) {
+            try {
+              return await ai.models.generateContent({ ...request, model: name });
+            } catch (err) {
+              lastError = err;
+              if (!isModelNotFoundError(err)) throw err;
+            }
+          }
+        }
+      } catch {
+        // ignore list fallback failure
+      }
+      throw lastError instanceof Error
+        ? lastError
+        : new Error('No available Gemini model succeeded.');
+    };
+
     const uploadAuditSchema = {
       type: Type.OBJECT,
       properties: {
@@ -585,8 +638,7 @@ Audit Context:
       }. Set "channel" to "Переписка" (unless clearly a phone transcript) and return the complete structured JSON audit:\n\n${rawTranscriptText}`;
     }
 
-    const geminiResponse = await ai.models.generateContent({
-      model: 'gemini-3.0-flash',
+    const geminiResponse = await generateContentWithFallback({
       contents,
       config: {
         systemInstruction,
