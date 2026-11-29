@@ -47,16 +47,35 @@ const supabase = createClient(
   ).trim()
 );
 
+type VercelLikeResponse = ServerResponse & {
+  status?: (code: number) => VercelLikeResponse;
+  json?: (body: unknown) => void;
+};
+
 function setCorsHeaders(res: ServerResponse): void {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, X-API-Key, Accept, Origin, X-Requested-With'
+  );
 }
 
-function sendJson(res: ServerResponse, statusCode: number, payload: Record<string, unknown>): void {
+function sendJson(
+  res: VercelLikeResponse,
+  statusCode: number,
+  payload: Record<string, unknown>
+): void {
   setCorsHeaders(res);
-  res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (typeof res.status === 'function' && typeof res.json === 'function') {
+    const target = res.status(statusCode);
+    if (typeof target.json === 'function') {
+      target.json(payload);
+      return;
+    }
+  }
+  res.statusCode = statusCode;
   res.end(JSON.stringify(payload));
 }
 
@@ -164,7 +183,7 @@ function parseMultipartForm(
 
 export default async function handler(
   req: IncomingMessage,
-  res: ServerResponse
+  res: VercelLikeResponse
 ): Promise<void> {
   setCorsHeaders(res);
 
@@ -391,6 +410,12 @@ Multilingual Audio Recognition:
                 !isBooked ? 'Alert: Lost Lead' : 'Alert: Low Call Score'
               }\nPhone: ${phone || 'Not provided'}\nScore: ${score}/10 | Lost Revenue: ${lostRevenue} ${currencySymbol}\nSummary: ${summary}${
                 mistakes.length > 0 ? `\nMistakes: ${mistakes.slice(0, 3).join('; ')}` : ''
+              }`
+            : outputLanguage === 'hy'
+            ? `RevCall · ${companyName}\n${
+                !isBooked ? 'Ահազանգ՝ կորցրած հաճախորդ' : 'Ահազանգ՝ զանգի ցածր գնահատական'
+              }\nՀեռախոս՝ ${phone || 'Նշված չէ'}\nԳնահատական՝ ${score}/10 | Կորուստ՝ ${lostRevenue} ${currencySymbol}\nԱմփոփում՝ ${summary}${
+                mistakes.length > 0 ? `\nՍխալներ՝ ${mistakes.slice(0, 3).join('; ')}` : ''
               }`
             : `RevCall · ${companyName}\n${
                 !isBooked ? 'Тревога: упущен клиент' : 'Тревога: низкая оценка звонка'
