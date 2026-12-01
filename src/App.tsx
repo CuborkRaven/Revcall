@@ -112,13 +112,17 @@ function loadSavedAuthSession(): AuthSession | null {
       parsed.companyName.trim().length >= 2
     ) {
       const cleanName = parsed.companyName.trim();
-      const role =
-        parsed.role === 'admin' || cleanName.toLowerCase() === 'admin'
-          ? 'admin'
+      const rawRole: string = typeof parsed.role === 'string' ? parsed.role : '';
+      const role: AuthSession['role'] =
+        rawRole === 'superadmin' ||
+        rawRole === 'admin' ||
+        cleanName.toLowerCase() === 'superadmin' ||
+        cleanName.toLowerCase() === 'admin'
+          ? 'superadmin'
           : 'company';
       return {
         isAuthenticated: true,
-        companyName: role === 'admin' ? 'admin' : cleanName,
+        companyName: role === 'superadmin' ? 'superadmin' : cleanName,
         role,
         apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : undefined,
         callsLimit: typeof parsed.callsLimit === 'number' ? parsed.callsLimit : undefined,
@@ -289,7 +293,7 @@ export default function App() {
   );
 
   const syncTenantCompanies = useCallback(async () => {
-    if (!isAuthenticated || authRole !== 'admin' || !authToken) return;
+    if (!isAuthenticated || authRole !== 'superadmin' || !authToken) return;
     try {
       const { data } = await safeFetchJson<{
         success?: boolean;
@@ -317,7 +321,7 @@ export default function App() {
     if (!isAuthenticated) return;
     syncCallsFromSupabase(true);
     refreshAuthSessionQuota();
-    if (authRole === 'admin') {
+    if (authRole === 'superadmin') {
       syncTenantCompanies();
     }
   }, [
@@ -437,7 +441,7 @@ export default function App() {
   const activeRecords = useMemo<AuditRecord[]>(() => {
     if (!isAuthenticated || !authSession) return [];
 
-    if (authSession.role === 'admin') {
+    if (authSession.role === 'superadmin') {
       const filteredRows =
         adminCompanyFilter === 'all'
           ? cloudRows
@@ -609,7 +613,7 @@ export default function App() {
     const resolvedCompanyName =
       authSession?.isAuthenticated && authSession.role === 'company'
         ? authSession.companyName
-        : authSession?.role === 'admin' && adminCompanyFilter !== 'all'
+        : authSession?.role === 'superadmin' && adminCompanyFilter !== 'all'
         ? adminCompanyFilter
         : params.companySnapshot.name;
     const apiAccessKey = authSession?.apiKey?.trim() || '';
@@ -635,6 +639,7 @@ export default function App() {
         serviceRequested?: string;
         adminName?: string;
         isTargetLead?: boolean;
+        isBusinessCall?: boolean;
         isBooked?: boolean;
         isLostLead?: boolean;
         potentialRevenue?: number;
@@ -644,6 +649,7 @@ export default function App() {
         mistakes?: string[];
         strengths?: string[];
         compactDialogue?: Array<{ speaker: 'Клиент' | 'Администратор'; text: string }>;
+        followUpMessage?: string;
         telegramDraft?: string;
       };
     };
@@ -716,7 +722,7 @@ export default function App() {
         }
         return next;
       });
-    } else if (data.companyQuota && authSession?.role === 'admin') {
+    } else if (data.companyQuota && authSession?.role === 'superadmin') {
       syncTenantCompanies();
     }
 
@@ -773,6 +779,13 @@ export default function App() {
           : 'Администратор'),
       avgCheck: params.avgCheck,
       currency: params.currency,
+      isBusinessCall:
+        audited.isBusinessCall !== undefined
+          ? Boolean(audited.isBusinessCall)
+          : savedFromApi?.is_business_call !== undefined &&
+            savedFromApi?.is_business_call !== null
+          ? Boolean(savedFromApi.is_business_call)
+          : true,
       isTargetLead,
       isBooked,
       isLostLead,
@@ -791,6 +804,9 @@ export default function App() {
         ? audited.compactDialogue
         : [],
       rawTranscript: data.transcript || params.transcriptText,
+      followUpMessage:
+        audited.followUpMessage ||
+        (savedFromApi?.follow_up_message ? String(savedFromApi.follow_up_message) : undefined),
       telegramDraft: audited.telegramDraft || undefined,
     };
 
@@ -1388,20 +1404,28 @@ export default function App() {
           />
         ) : !isAuthenticated ? (
           /* Strict Auth Gate Lock Screen */
-          <section className="mx-auto my-12 max-w-lg glass-panel rounded-xl p-8 text-center">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-teal-400/35 bg-[#12161A] text-teal-400">
-              <Lock className="h-5 w-5" aria-hidden="true" />
+          <section className="mx-auto my-12 max-w-md rounded-3xl border border-[#E2DCD0] bg-[#FFFFFF] p-8 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#E2DCD0] bg-[#0A0E14] p-1.5">
+              <img
+                src="/logo.png"
+                alt="RevCall"
+                className="h-full w-full rounded-lg object-contain"
+              />
             </div>
-            <h1 className="mt-4 text-xl font-bold tracking-tight text-white">
+            <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-1 text-[11px] font-semibold text-[#6B6860]">
+              <Lock className="h-3 w-3 text-[#111111]" aria-hidden="true" />
+              <span>RevCall</span>
+            </div>
+            <h1 className="mt-3 text-xl font-bold tracking-tight text-[#111111]">
               {ta.lockedTitle}
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+            <p className="mt-2 text-sm leading-relaxed text-[#6B6860]">
               {ta.lockedSubtitle}
             </p>
             <button
               type="button"
               onClick={() => setIsAuthModalOpen(true)}
-              className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-white px-6 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 cursor-pointer"
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#111111] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#262626] cursor-pointer"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
               <span>{ta.submitBtn}</span>
@@ -1409,33 +1433,35 @@ export default function App() {
           </section>
         ) : (
           <div className="space-y-6">
-            {/* Minimalist Practical Dashboard Header */}
-            <div className="flex flex-col gap-4 border-b border-zinc-800 pb-5">
+            {/* Warm Minimalist Dashboard Header */}
+            <div className="flex flex-col gap-4 border-b border-[#E2DCD0] pb-5">
               <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl text-balance">
+                  <h1 className="text-2xl font-bold tracking-tight text-[#111111] sm:text-3xl text-balance">
                     {td.title}
                   </h1>
-                  <p className="mt-1 text-xs sm:text-sm text-zinc-400">
+                  <p className="mt-1 text-xs sm:text-sm text-[#6B6860]">
                     {td.profileLabel}:{' '}
-                    <span className="font-medium text-zinc-200">
-                      {authSession?.role === 'admin'
+                    <span className="font-semibold text-[#111111]">
+                      {authSession?.role === 'superadmin'
                         ? td.adminAllView
                         : effectiveCompanyName}
                     </span>
                     {' · '}
                     {td.baseCheck}{' '}
-                    {formatCurrencyAmount(activeCompany.avgCheck, language, activeCompany.currency)}
+                    <span className="font-mono-tabular font-medium text-[#111111]">
+                      {formatCurrencyAmount(activeCompany.avgCheck, language, activeCompany.currency)}
+                    </span>
                   </p>
                 </div>
 
-                {/* Company Switcher / Filter (Admin) or Quota Bar (Company) + Actions */}
+                {/* Company Switcher / Filter (Super-Admin) or Quota Bar (Company) + Actions */}
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {authSession?.role === 'admin' ? (
+                  {authSession?.role === 'superadmin' ? (
                     <>
-                      <div className="flex items-center gap-1.5 rounded-lg border border-teal-400/30 bg-[#101317] px-3 py-1.5">
-                        <Filter className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
-                        <label htmlFor="admin-company-filter" className="text-[11px] font-medium text-zinc-400">
+                      <div className="flex items-center gap-1.5 rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3 py-2">
+                        <Filter className="h-3.5 w-3.5 text-[#111111] shrink-0" aria-hidden="true" />
+                        <label htmlFor="admin-company-filter" className="text-[11px] font-medium text-[#6B6860]">
                           {td.filterCompanyLabel}
                         </label>
                         <select
@@ -1445,21 +1471,21 @@ export default function App() {
                             setAdminCompanyFilter(e.target.value);
                             setSelectedRecordId(null);
                           }}
-                          className="bg-transparent pr-1 text-xs font-semibold text-white focus:outline-none cursor-pointer"
+                          className="bg-transparent pr-1 text-xs font-semibold text-[#111111] focus:outline-none cursor-pointer"
                         >
-                          <option value="all" className="bg-zinc-900 text-zinc-100">
+                          <option value="all" className="bg-white text-[#111111]">
                             {td.filterAllCompanies}
                           </option>
                           {adminCompanyFilterOptions.map((coName) => (
-                            <option key={coName} value={coName} className="bg-zinc-900 text-zinc-100">
+                            <option key={coName} value={coName} className="bg-white text-[#111111]">
                               {coName}
                             </option>
                           ))}
                         </select>
                       </div>
 
-                      <div className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-[#101215] px-3 py-1.5">
-                        <Shield className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                      <div className="flex items-center gap-1.5 rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3 py-1.5">
+                        <Shield className="h-3.5 w-3.5 text-[#111111] shrink-0" aria-hidden="true" />
                         <label htmlFor="company-profile-select" className="sr-only">
                           Company profile
                         </label>
@@ -1470,10 +1496,10 @@ export default function App() {
                             setActiveCompanyId(e.target.value);
                             setSelectedRecordId(null);
                           }}
-                          className="bg-transparent pr-2 text-xs font-medium text-zinc-100 focus:outline-none cursor-pointer"
+                          className="bg-transparent pr-2 text-xs font-medium text-[#111111] focus:outline-none cursor-pointer"
                         >
                           {profiles.map((p) => (
-                            <option key={p.id} value={p.id} className="bg-zinc-900 text-zinc-100">
+                            <option key={p.id} value={p.id} className="bg-white text-[#111111]">
                               {localizeCompanyName(p, language)} ({p.currency})
                             </option>
                           ))}
@@ -1482,7 +1508,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setIsCompanyModalOpen(true)}
-                          className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-[#16191E] px-2.5 py-1 text-[11px] font-medium text-teal-300 transition-colors hover:border-teal-400/50 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#E2DCD0] bg-[#FAF7F2] px-2.5 py-1 text-[11px] font-semibold text-[#111111] transition-colors hover:bg-[#EAE3D5]/70 cursor-pointer"
                         >
                           <Plus className="h-3 w-3" />
                           <span>{td.newProfileBtn}</span>
@@ -1494,7 +1520,7 @@ export default function App() {
                             onClick={handleDeleteCurrentCompany}
                             title={td.deleteProfileTitle}
                             aria-label={td.deleteProfileTitle}
-                            className="rounded-md p-1 text-zinc-500 transition-colors hover:text-rose-400 cursor-pointer"
+                            className="rounded-lg p-1 text-[#6B6860] transition-colors hover:text-[#B91C1C] cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1502,35 +1528,35 @@ export default function App() {
                       </div>
                     </>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 bg-[#101215] px-3.5 py-2 text-xs font-medium text-zinc-200">
+                    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#111111]">
                       <div className="flex items-center gap-2">
-                        <Building2 className="h-4 w-4 text-teal-400 shrink-0" aria-hidden="true" />
-                        <span>{authSession?.companyName}</span>
+                        <Building2 className="h-4 w-4 text-[#111111] shrink-0" aria-hidden="true" />
+                        <span className="font-semibold">{authSession?.companyName}</span>
                       </div>
 
                       {typeof authSession?.callsLimit === 'number' && (
-                        <div className="flex items-center gap-2 border-l border-zinc-800 pl-3">
+                        <div className="flex items-center gap-2.5 border-l border-[#E2DCD0] pl-3">
                           {(() => {
                             const used = Number(authSession.callsUsed || 0);
                             const limit = Math.max(0, Number(authSession.callsLimit || 0));
                             const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 100;
                             const barColor =
                               pct >= 100
-                                ? 'bg-rose-500'
+                                ? 'bg-[#B91C1C]'
                                 : pct >= 80
-                                ? 'bg-amber-400'
-                                : 'bg-teal-400';
+                                ? 'bg-[#B45309]'
+                                : 'bg-[#111111]';
                             return (
                               <>
-                                <div className="h-1.5 w-24 overflow-hidden rounded-full bg-zinc-800">
+                                <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[#EAE3D5]">
                                   <div
                                     className={`h-full transition-all ${barColor}`}
                                     style={{ width: `${pct}%` }}
                                   />
                                 </div>
                                 <span
-                                  className={`font-mono-tabular text-[11px] ${
-                                    pct >= 100 ? 'text-rose-300 font-semibold' : 'text-zinc-300'
+                                  className={`font-mono-tabular text-[11px] font-medium ${
+                                    pct >= 100 ? 'text-[#B91C1C] font-semibold' : 'text-[#6B6860]'
                                   }`}
                                 >
                                   {td.quotaUsageLabel(used, limit)}
@@ -1547,7 +1573,7 @@ export default function App() {
                     type="button"
                     onClick={handleGenerateDailySummary}
                     disabled={activeRecords.length === 0}
-                    className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-[#111111] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#262626] disabled:opacity-50 cursor-pointer"
                   >
                     <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{td.dailySummaryBtn}</span>
@@ -1557,7 +1583,7 @@ export default function App() {
                     type="button"
                     onClick={handleExportPdf}
                     disabled={isExportingPdf || activeRecords.length === 0}
-                    className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-zinc-800 bg-[#121418] px-4 py-2 text-xs font-semibold text-zinc-200 transition-colors hover:border-teal-400/50 hover:text-white disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#111111] transition-colors hover:bg-[#FAF7F2] disabled:opacity-50 cursor-pointer"
                   >
                     {isExportingPdf ? (
                       <>
@@ -1566,12 +1592,12 @@ export default function App() {
                       </>
                     ) : pdfExportedOk ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
-                        <span>{td.pdfDownloaded}</span>
+                        <Check className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
+                        <span className="text-[#15803D]">{td.pdfDownloaded}</span>
                       </>
                     ) : (
                       <>
-                        <FileDown className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                        <FileDown className="h-3.5 w-3.5 text-[#111111]" aria-hidden="true" />
                         <span>{td.exportPdfBtn}</span>
                       </>
                     )}
@@ -1583,17 +1609,17 @@ export default function App() {
                 <div
                   role="tablist"
                   aria-label="Workspace navigation"
-                  className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-[#0B0D10] p-1"
+                  className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-1"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={activeTab === 'dashboard'}
                     onClick={() => setActiveTab('dashboard')}
-                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       activeTab === 'dashboard'
-                        ? 'bg-white text-zinc-950 font-semibold'
-                        : 'text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-[#111111] text-white font-semibold'
+                        : 'text-[#6B6860] hover:text-[#111111]'
                     }`}
                   >
                     <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1605,16 +1631,21 @@ export default function App() {
                     role="tab"
                     aria-selected={activeTab === 'shift'}
                     onClick={() => setActiveTab('shift')}
-                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       activeTab === 'shift'
-                        ? 'bg-white text-zinc-950 font-semibold'
-                        : 'text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-[#111111] text-white font-semibold'
+                        : 'text-[#6B6860] hover:text-[#111111]'
                     }`}
                   >
                     <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{td.tabShift}</span>
                     {activeCompany.activeShift && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-teal-400" aria-hidden="true" />
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          activeTab === 'shift' ? 'bg-[#DCFCE7]' : 'bg-[#15803D]'
+                        }`}
+                        aria-hidden="true"
+                      />
                     )}
                   </button>
 
@@ -1623,10 +1654,10 @@ export default function App() {
                     role="tab"
                     aria-selected={activeTab === 'checklist'}
                     onClick={() => setActiveTab('checklist')}
-                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
                       activeTab === 'checklist'
-                        ? 'bg-white text-zinc-950 font-semibold'
-                        : 'text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-[#111111] text-white font-semibold'
+                        : 'text-[#6B6860] hover:text-[#111111]'
                     }`}
                   >
                     <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1638,26 +1669,26 @@ export default function App() {
                     role="tab"
                     aria-selected={activeTab === 'settings'}
                     onClick={() => setActiveTab('settings')}
-                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       activeTab === 'settings'
-                        ? 'bg-white text-zinc-950 font-semibold'
-                        : 'text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-[#111111] text-white font-semibold'
+                        : 'text-[#6B6860] hover:text-[#111111]'
                     }`}
                   >
                     <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{td.tabSettings}</span>
                   </button>
 
-                  {authSession?.role === 'admin' && (
+                  {authSession?.role === 'superadmin' && (
                     <button
                       type="button"
                       role="tab"
                       aria-selected={activeTab === 'companies'}
                       onClick={() => setActiveTab('companies')}
-                      className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'companies'
-                          ? 'bg-white text-zinc-950 font-semibold border border-teal-400/50'
-                          : 'text-teal-400/90 hover:text-teal-300'
+                          ? 'bg-[#111111] text-white font-semibold'
+                          : 'text-[#111111] hover:bg-[#FAF7F2]'
                       }`}
                     >
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1666,21 +1697,21 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[#6B6860]">
                   <span>{td.autosaveNote}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-teal-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-teal-400 animate-pulse" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BBF7D0] bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" aria-hidden="true" />
                     <span>{td.liveStatus}</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => syncCallsFromSupabase(false)}
                     disabled={isManualSyncing}
-                    className="inline-flex min-w-[195px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-800 bg-[#121418] px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition-colors hover:border-teal-400/50 hover:text-white disabled:opacity-60 cursor-pointer"
+                    className="inline-flex min-w-[195px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3 py-1.5 text-[11px] font-semibold text-[#111111] transition-colors hover:bg-[#FAF7F2] disabled:opacity-60 cursor-pointer"
                   >
                     <RefreshCw
-                      className={`h-3 w-3 shrink-0 text-teal-400 ${isManualSyncing ? 'animate-spin' : ''}`}
+                      className={`h-3 w-3 shrink-0 text-[#111111] ${isManualSyncing ? 'animate-spin' : ''}`}
                       aria-hidden="true"
                     />
                     <span>{isManualSyncing ? td.syncingCalls : td.syncCallsBtn}</span>
@@ -1692,9 +1723,9 @@ export default function App() {
             {supabaseError && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+                className="flex items-start gap-2.5 rounded-2xl border border-[#FECACA] bg-[#FEE2E2] px-4 py-3 text-xs text-[#B91C1C]"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
                 <span>Supabase: {supabaseError}</span>
               </div>
             )}
@@ -1819,7 +1850,7 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'companies' && authSession?.role === 'admin' && (
+            {activeTab === 'companies' && authSession?.role === 'superadmin' && (
               <CompaniesAdminView
                 language={language}
                 authToken={authSession.authToken}
@@ -1830,8 +1861,8 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-zinc-800/80 py-6">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-6 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between lg:px-8">
+      <footer className="border-t border-[#E2DCD0] py-6">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-6 text-xs text-[#6B6860] sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <span>{tf.tagline}</span>
           <div className="flex items-center gap-4">
             <button
@@ -1844,7 +1875,7 @@ export default function App() {
                 setActiveScreen(activeScreen === 'landing' ? 'dashboard' : 'landing');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="text-zinc-400 transition-colors hover:text-white cursor-pointer"
+              className="text-[#6B6860] transition-colors hover:text-[#111111] cursor-pointer"
             >
               {activeScreen === 'landing' ? tf.toDash : tf.toHome}
             </button>
@@ -1852,7 +1883,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsPromptModalOpen(true)}
-                className="text-zinc-400 transition-colors hover:text-white cursor-pointer"
+                className="text-[#6B6860] transition-colors hover:text-[#111111] cursor-pointer"
               >
                 {tf.promptLink}
               </button>

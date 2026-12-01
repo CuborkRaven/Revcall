@@ -180,13 +180,13 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
 
   return (
     <section id="audit-upload" aria-label={t.title}>
-      <div className="glass-panel rounded-xl p-6">
-        <div className="flex flex-col gap-4 border-b border-zinc-800 pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-6">
+        <div className="flex flex-col gap-4 border-b border-[#E2DCD0] pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-bold text-[#111111]">
               {t.title}
             </h2>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-[#6B6860]">
               {t.subtitle}
             </p>
           </div>
@@ -194,7 +194,7 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
           <div
             role="tablist"
             aria-label="Input format"
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-800 bg-[#0A0B0D] p-1"
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] p-1"
           >
             <button
               type="button"
@@ -204,10 +204,10 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                 setInputMode('audio');
                 onClearError();
               }}
-              className={`flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              className={`flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 inputMode === 'audio'
-                  ? 'bg-white text-zinc-950 font-semibold'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#111111] text-white'
+                  : 'text-[#6B6860] hover:text-[#111111]'
               }`}
             >
               <FileAudio className="h-3.5 w-3.5" aria-hidden="true" />
@@ -221,10 +221,10 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                 setInputMode('text');
                 onClearError();
               }}
-              className={`flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              className={`flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 inputMode === 'text'
-                  ? 'bg-white text-zinc-950 font-semibold'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#111111] text-white'
+                  : 'text-[#6B6860] hover:text-[#111111]'
               }`}
             >
               <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
@@ -246,12 +246,10 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                   setIsDragging(false);
                 }}
                 onDrop={handleDrop}
-                className={`flex min-h-[220px] flex-1 flex-col justify-center rounded-xl border border-dashed p-5 transition-colors ${
+                className={`flex min-h-[220px] flex-1 flex-col justify-center rounded-2xl border border-dashed p-5 transition-colors ${
                   isDragging
-                    ? 'border-teal-400 bg-teal-400/[0.04]'
-                    : queueItems.length > 0
-                    ? 'border-zinc-700 bg-[#0B0D10]'
-                    : 'border-zinc-700/80 bg-[#0B0D10] hover:border-teal-400/50'
+                    ? 'border-[#111111] bg-[#FAF7F2]'
+                    : 'border-[#E2DCD0] bg-[#FAF7F2] hover:border-[#111111]/45'
                 }`}
               >
                 <input
@@ -271,14 +269,14 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                 {queueItems.length > 0 ? (
                   <div className="w-full space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-zinc-200 tabular-nums">
+                      <span className="text-xs font-semibold text-[#111111] tabular-nums">
                         {t.queueLabel(queueItems.length, MAX_BATCH_FILES)}
                       </span>
                       <div className="flex items-center gap-3">
                         {!isLoading && queueItems.length < MAX_BATCH_FILES && (
                           <label
                             htmlFor="call-audio-input"
-                            className="cursor-pointer text-xs font-medium text-teal-400 hover:text-teal-300"
+                            className="cursor-pointer text-xs font-semibold text-[#111111] underline underline-offset-4"
                           >
                             {t.addMore}
                           </label>
@@ -287,7 +285,7 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                           <button
                             type="button"
                             onClick={clearQueue}
-                            className="text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                            className="text-xs font-medium text-[#6B6860] hover:text-[#111111] cursor-pointer"
                           >
                             {t.clearQueue}
                           </button>
@@ -296,20 +294,20 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                     </div>
 
                     {(isLoading || completedCount > 0) && (
-                      <div className="space-y-2 rounded-lg border border-zinc-800 bg-[#121519] p-3">
+                      <div className="space-y-2 rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] p-3">
                         <div className="flex items-center justify-between text-xs tabular-nums">
-                          <span className="text-zinc-300 font-medium">
+                          <span className="text-[#111111] font-semibold">
                             {isLoading
                               ? t.processingQueue(completedCount, totalCount)
                               : t.processedQueue(completedCount, totalCount)}
                           </span>
-                          <span className="font-mono-tabular font-semibold text-teal-400">
+                          <span className="font-mono-tabular font-bold text-[#111111]">
                             {progressPercent}%
                           </span>
                         </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE3D5]">
                           <div
-                            className="h-full rounded-full bg-teal-400 transition-all duration-300"
+                            className="h-full rounded-full bg-[#111111] transition-all duration-300"
                             style={{ width: `${progressPercent}%` }}
                           />
                         </div>
@@ -320,35 +318,35 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                       {queueItems.map((item) => (
                         <div
                           key={item.id}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-zinc-800 bg-[#121418] px-3 py-2 text-xs"
+                          className="flex items-center justify-between gap-3 rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3 py-2 text-xs"
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="truncate font-medium text-zinc-200">
+                            <div className="truncate font-semibold text-[#111111]">
                               {item.file.name}
                             </div>
                             {item.error && (
-                              <div className="mt-0.5 truncate text-[11px] text-rose-400">
+                              <div className="mt-0.5 truncate text-[11px] text-[#B91C1C]">
                                 {item.error}
                               </div>
                             )}
                           </div>
 
                           <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
-                            <span className="font-mono-tabular text-[11px] text-zinc-500">
+                            <span className="font-mono-tabular text-[11px] text-[#6B6860]">
                               {(item.file.size / (1024 * 1024)).toFixed(2)} MB
                             </span>
 
                             {item.status === 'processing' && (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-teal-400" />
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#111111]" />
                             )}
                             {item.status === 'done' && (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-400" />
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#15803D]" />
                             )}
                             {item.status === 'error' && (
-                              <AlertCircle className="h-3.5 w-3.5 text-rose-400" />
+                              <AlertCircle className="h-3.5 w-3.5 text-[#B91C1C]" />
                             )}
                             {item.status === 'queued' && (
-                              <span className="text-[11px] text-zinc-500">{t.statusQueued}</span>
+                              <span className="text-[11px] text-[#6B6860]">{t.statusQueued}</span>
                             )}
 
                             {!isLoading && (
@@ -356,7 +354,7 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                                 type="button"
                                 onClick={() => removeQueueItem(item.id)}
                                 aria-label="Remove file"
-                                className="rounded p-0.5 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                                className="rounded p-0.5 text-[#6B6860] hover:text-[#111111] cursor-pointer"
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
@@ -368,18 +366,18 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                   </div>
                 ) : (
                   <div className="flex flex-col items-center text-center">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-teal-400/35 bg-[#12161A] text-teal-400">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] text-[#111111]">
                       <Upload className="h-5 w-5" aria-hidden="true" />
                     </div>
-                    <p className="mt-3.5 text-sm font-medium text-zinc-100">
+                    <p className="mt-3.5 text-sm font-semibold text-[#111111]">
                       {t.dropTitle}
                     </p>
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <p className="mt-1 text-xs text-[#6B6860]">
                       {t.dropSub}
                     </p>
                     <label
                       htmlFor="call-audio-input"
-                      className="mt-4 inline-flex cursor-pointer items-center rounded-lg border border-zinc-700 bg-[#15181C] px-4 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-teal-400/50 hover:text-white"
+                      className="mt-4 inline-flex cursor-pointer items-center rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#111111] transition-colors hover:border-[#111111]"
                     >
                       {t.chooseFiles}
                     </label>
@@ -387,7 +385,7 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                 )}
 
                 {batchLimitWarning && (
-                  <p className="mt-3 text-xs text-amber-300">{batchLimitWarning}</p>
+                  <p className="mt-3 text-xs font-medium text-[#B45309]">{batchLimitWarning}</p>
                 )}
               </div>
             ) : (
@@ -395,7 +393,7 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                 <div className="mb-2 flex items-center justify-between">
                   <label
                     htmlFor="transcript-textarea"
-                    className="text-xs font-medium text-zinc-300"
+                    className="text-xs font-semibold text-[#111111]"
                   >
                     {t.textLabel}
                   </label>
@@ -405,7 +403,7 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                       setTranscriptText(SAMPLE_CHAT_SNIPPET);
                       onClearError();
                     }}
-                    className="text-xs font-medium text-teal-400 transition-colors hover:text-teal-300 cursor-pointer"
+                    className="text-xs font-semibold text-[#111111] underline underline-offset-4 hover:opacity-75 cursor-pointer"
                   >
                     {t.insertSample}
                   </button>
@@ -419,23 +417,23 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                   }}
                   rows={7}
                   placeholder={t.textPlaceholder}
-                  className="min-h-[195px] w-full flex-1 resize-y rounded-xl border border-zinc-800 bg-[#0B0D10] p-4 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none focus:ring-1 focus:ring-teal-400/25"
+                  className="min-h-[195px] w-full flex-1 resize-y rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-4 text-sm leading-relaxed text-[#111111] placeholder:text-[#6B6860]/70 focus:border-[#111111] focus:bg-white focus:outline-none"
                 />
               </div>
             )}
           </div>
 
-          <div className="lg:col-span-5 flex flex-col justify-between gap-5 rounded-xl border border-zinc-800 bg-[#0B0D10] p-5">
+          <div className="lg:col-span-5 flex flex-col justify-between gap-5 rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-5">
             <div className="space-y-4">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="avg-check-input"
-                    className="block text-xs font-medium text-zinc-300"
+                    className="block text-xs font-semibold text-[#111111]"
                   >
                     {t.avgCheckLabel} ({currencySymbol})
                   </label>
-                  <span className="text-[11px] text-zinc-500">{t.currencyLabel}</span>
+                  <span className="text-[11px] text-[#6B6860]">{t.currencyLabel}</span>
                 </div>
 
                 <div className="mt-2 flex items-stretch gap-2">
@@ -447,9 +445,9 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                       step={500}
                       value={avgCheck}
                       onChange={(e) => setAvgCheck(Number(e.target.value))}
-                      className="font-mono-tabular w-full rounded-lg border border-zinc-800 bg-[#121418] px-3.5 py-2.5 pr-9 text-sm text-zinc-100 focus:border-teal-400/65 focus:outline-none focus:ring-1 focus:ring-teal-400/25"
+                      className="font-mono-tabular w-full rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3.5 py-2.5 pr-9 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
                     />
-                    <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-zinc-400">
+                    <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-[#6B6860]">
                       {currencySymbol}
                     </span>
                   </div>
@@ -461,17 +459,17 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                     id="avg-check-currency"
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                    className="rounded-lg border border-zinc-800 bg-[#121418] px-3 py-2.5 text-xs font-semibold text-zinc-100 focus:border-teal-400/65 focus:outline-none cursor-pointer"
+                    className="rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3 py-2.5 text-xs font-semibold text-[#111111] focus:border-[#111111] focus:outline-none cursor-pointer"
                   >
                     {CURRENCY_OPTIONS.map((opt) => (
-                      <option key={opt.code} value={opt.code} className="bg-zinc-900 text-zinc-100">
+                      <option key={opt.code} value={opt.code}>
                         {opt.label}
                       </option>
                     ))}
                   </select>
                 </div>
 
-                <p className="mt-2.5 text-xs leading-relaxed text-zinc-500">
+                <p className="mt-2.5 text-xs leading-relaxed text-[#6B6860]">
                   {t.avgCheckHint}
                 </p>
               </div>
@@ -481,9 +479,9 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
               {errorMessage && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+                  className="flex items-start gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEE2E2] px-3.5 py-2.5 text-xs text-[#B91C1C]"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
                   <span>{errorMessage}</span>
                 </div>
               )}
@@ -491,7 +489,7 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
               <button
                 type="submit"
                 disabled={!canSubmit}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 cursor-pointer"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#111111] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
               >
                 {isLoading ? (
                   <>
@@ -511,18 +509,18 @@ export const UploadAuditPanel: React.FC<UploadAuditPanelProps> = ({
                 )}
               </button>
 
-              <div className="flex items-center justify-between gap-2 text-xs text-zinc-500">
+              <div className="flex items-center justify-between gap-2 text-xs text-[#6B6860]">
                 <button
                   type="button"
                   onClick={onOpenChecklistTab}
-                  className="text-zinc-400 underline decoration-zinc-700 underline-offset-4 transition-colors hover:text-teal-300 cursor-pointer tabular-nums"
+                  className="font-medium underline decoration-[#E2DCD0] underline-offset-4 transition-colors hover:text-[#111111] cursor-pointer tabular-nums"
                 >
                   {t.checklistLink(activeChecklistCount)}
                 </button>
                 <button
                   type="button"
                   onClick={onOpenPromptModal}
-                  className="text-zinc-400 underline decoration-zinc-700 underline-offset-4 transition-colors hover:text-white cursor-pointer"
+                  className="font-medium underline decoration-[#E2DCD0] underline-offset-4 transition-colors hover:text-[#111111] cursor-pointer"
                 >
                   {t.promptLink}
                 </button>

@@ -69,23 +69,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   }, [callsPerDay, avgCheck, lossPercent]);
 
   return (
-    <div className="space-y-20 pb-20">
+    <div className="space-y-16 pb-20">
       {/* Hero Section */}
-      <section className="pt-8 lg:pt-12">
+      <section className="pt-6 lg:pt-12">
         <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12">
           <div className="lg:col-span-7 flex flex-col justify-center">
-            <div className="text-xs font-medium tracking-wide text-teal-400">
+            <div className="inline-flex w-fit items-center rounded-full border border-[#E2DCD0] bg-[#FFFFFF] px-3.5 py-1 text-xs font-medium tracking-wide text-[#111111]">
               {t.badge}
             </div>
 
-            <h1 className="mt-4 max-w-2xl text-3xl font-bold tracking-tight text-white sm:text-5xl lg:leading-[1.1] text-balance">
+            <h1 className="mt-5 max-w-2xl text-3xl font-bold tracking-tight text-[#111111] sm:text-5xl lg:leading-[1.08] text-balance">
               {t.heroTitleStart}{' '}
-              <span className="text-zinc-400">
-                {t.heroTitleGradient}
-              </span>
+              <span className="text-[#6B6860]">{t.heroTitleGradient}</span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-400 sm:text-lg">
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#6B6860] sm:text-lg">
               {t.heroSubtitle}
             </p>
 
@@ -93,7 +91,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <button
                 type="button"
                 onClick={handleProtectedAction}
-                className="inline-flex items-center gap-2.5 whitespace-nowrap rounded-lg bg-white px-6 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 cursor-pointer"
+                className="inline-flex items-center gap-2.5 whitespace-nowrap rounded-xl bg-[#111111] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#262626] cursor-pointer"
               >
                 <span>{t.btnLaunchDemo}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -101,32 +99,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <button
                 type="button"
                 onClick={handleCalculateLossesClick}
-                className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-teal-400/35 bg-[#101215] px-6 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-teal-400/70 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-6 py-3 text-sm font-semibold text-[#111111] transition-colors hover:bg-[#FAF7F2] cursor-pointer"
               >
-                <Calculator className="h-4 w-4 text-teal-400" aria-hidden="true" />
+                <Calculator className="h-4 w-4 text-[#111111]" aria-hidden="true" />
                 <span>{t.btnCalcLosses}</span>
               </button>
             </div>
 
-            <div className="mt-9 border-t border-zinc-800/80 pt-5 text-xs text-zinc-500">
+            <div className="mt-9 border-t border-[#E2DCD0] pt-5 text-xs text-[#6B6860]">
               {t.trustLine}
             </div>
           </div>
 
           {/* Interactive Live Telegram Preview Widget on Hero */}
           <div className="lg:col-span-5 flex">
-            <div className="glass-panel glass-panel-hover flex w-full flex-col justify-between rounded-xl p-6">
+            <div className="flex w-full flex-col justify-between rounded-3xl border border-[#E2DCD0] bg-[#FFFFFF] p-6">
               <div>
-                <div className="flex items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+                <div className="flex items-center justify-between gap-3 border-b border-[#E2DCD0] pb-4">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-teal-400/35 bg-[#0C1014] text-teal-400">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] text-[#111111]">
                       <Send className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-white">
+                      <div className="text-sm font-semibold text-[#111111]">
                         {t.heroPreviewHeader}
                       </div>
-                      <div className="text-xs text-zinc-400">
+                      <div className="text-xs text-[#6B6860]">
                         {t.heroPreviewSub}
                       </div>
                     </div>
@@ -137,9 +135,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     onClick={() =>
                       setHeroPreviewMode((prev) => (prev === 'lost' ? 'saved' : 'lost'))
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-[#15181C] px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-teal-400/50 hover:text-white cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-1.5 text-xs font-medium text-[#111111] transition-colors hover:bg-[#EAE3D5]/60 cursor-pointer whitespace-nowrap"
                   >
-                    <RefreshCw className="h-3 w-3 text-teal-400" aria-hidden="true" />
+                    <RefreshCw className="h-3 w-3 text-[#111111]" aria-hidden="true" />
                     <span>{t.heroPreviewSimulate}</span>
                   </button>
                 </div>
@@ -154,12 +152,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="mt-5 space-y-4"
                   >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-400">{t.heroPreviewCallLabel}</span>
+                      <span className="text-[#6B6860]">{t.heroPreviewCallLabel}</span>
                       <span
-                        className={`font-semibold ${
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           heroPreviewMode === 'lost'
-                            ? 'text-rose-400'
-                            : 'text-teal-400'
+                            ? 'border border-[#FECACA] bg-[#FEE2E2] text-[#B91C1C]'
+                            : 'border border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
                         }`}
                       >
                         {heroPreviewMode === 'lost'
@@ -169,32 +167,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </div>
 
                     <div
-                      className={`rounded-lg border p-4 ${
+                      className={`rounded-2xl border p-4 ${
                         heroPreviewMode === 'lost'
-                          ? 'border-rose-500/30 bg-[#151214]'
-                          : 'border-teal-400/35 bg-[#0F1516]'
+                          ? 'border-[#FECACA] bg-[#FEE2E2]/45'
+                          : 'border-[#BBF7D0] bg-[#DCFCE7]/50'
                       }`}
                     >
-                      <div className="text-sm font-semibold text-white">
+                      <div className="text-sm font-semibold text-[#111111]">
                         {t.heroPreviewClient}
                       </div>
 
                       {heroPreviewMode === 'lost' ? (
                         <>
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="font-mono-tabular text-zinc-400">
+                            <span className="font-mono-tabular text-[#6B6860]">
                               {t.heroPreviewScore}
                             </span>
-                            <span className="font-mono-tabular font-semibold text-rose-400">
+                            <span className="font-mono-tabular font-semibold text-[#B91C1C]">
                               {t.heroPreviewLoss}
                             </span>
                           </div>
-                          <p className="mt-3 text-xs leading-relaxed text-zinc-300">
+                          <p className="mt-3 text-xs leading-relaxed text-[#111111]/85">
                             {t.heroPreviewReason}
                           </p>
                         </>
                       ) : (
-                        <p className="mt-2.5 text-xs leading-relaxed text-zinc-200">
+                        <p className="mt-2.5 text-xs leading-relaxed text-[#15803D]">
                           {t.heroPreviewSavedText}
                         </p>
                       )}
@@ -203,14 +201,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </AnimatePresence>
               </div>
 
-              <div className="mt-6 flex items-center justify-between border-t border-zinc-800 pt-4 text-xs">
-                <span className="text-zinc-500">
+              <div className="mt-6 flex items-center justify-between border-t border-[#E2DCD0] pt-4 text-xs">
+                <span className="font-mono-tabular text-[#6B6860]">
                   Telegram Bot API · 0.4s
                 </span>
                 <button
                   type="button"
                   onClick={handleProtectedAction}
-                  className="font-semibold text-teal-400 transition-colors hover:text-teal-300 cursor-pointer"
+                  className="font-semibold text-[#111111] underline decoration-[#E2DCD0] underline-offset-4 transition-colors hover:decoration-[#111111] cursor-pointer"
                 >
                   {t.heroPreviewOpenDash}
                 </button>
@@ -225,15 +223,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {t.steps.map((step) => (
           <div
             key={step.num}
-            className="glass-panel glass-panel-hover rounded-xl p-6"
+            className="rounded-3xl border border-[#E2DCD0] bg-[#FFFFFF] p-6 transition-colors hover:border-[#CFC7B7]"
           >
-            <div className="font-mono-tabular text-xs font-semibold text-teal-400">
+            <div className="font-mono-tabular text-xs font-bold text-[#111111]">
               {step.num}.
             </div>
-            <h3 className="mt-2.5 text-base font-semibold text-white">
+            <h3 className="mt-2.5 text-base font-semibold text-[#111111]">
               {step.title}
             </h3>
-            <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+            <p className="mt-2 text-sm leading-relaxed text-[#6B6860]">
               {step.desc}
             </p>
           </div>
@@ -242,17 +240,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       {/* Interactive ROI Calculator */}
       <section id="roi-calculator" aria-label={t.calcTitle}>
-        <div className="glass-panel rounded-xl p-6 sm:p-8">
-          <div className="flex flex-col gap-2 border-b border-zinc-800 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="rounded-3xl border border-[#E2DCD0] bg-[#FFFFFF] p-6 sm:p-8">
+          <div className="flex flex-col gap-2 border-b border-[#E2DCD0] pb-6 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-white">
+              <h2 className="text-2xl font-bold tracking-tight text-[#111111]">
                 {t.calcTitle}
               </h2>
-              <p className="mt-1 text-sm text-zinc-400">
-                {t.calcSubtitle}
-              </p>
+              <p className="mt-1 text-sm text-[#6B6860]">{t.calcSubtitle}</p>
             </div>
-            <div className="text-xs text-zinc-500 tabular-nums">
+            <div className="text-xs font-medium text-[#6B6860] tabular-nums">
               {t.calcDaysNote}
             </div>
           </div>
@@ -261,10 +257,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="lg:col-span-7 space-y-7">
               <div>
                 <div className="flex items-center justify-between text-sm">
-                  <label htmlFor="calc-calls" className="font-medium text-zinc-200">
+                  <label htmlFor="calc-calls" className="font-medium text-[#111111]">
                     {t.calcCallsLabel}
                   </label>
-                  <span className="font-mono-tabular text-base font-semibold text-white">
+                  <span className="font-mono-tabular text-base font-semibold text-[#111111]">
                     {callsPerDay} {t.calcPerDay}
                   </span>
                 </div>
@@ -276,9 +272,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   step={1}
                   value={callsPerDay}
                   onChange={(e) => setCallsPerDay(Number(e.target.value))}
-                  className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-zinc-800 accent-teal-400"
+                  className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-[#EAE3D5] accent-[#111111]"
                 />
-                <div className="mt-1.5 flex justify-between font-mono-tabular text-[11px] text-zinc-500">
+                <div className="mt-1.5 flex justify-between font-mono-tabular text-[11px] text-[#6B6860]">
                   <span>5</span>
                   <span>75</span>
                   <span>150</span>
@@ -287,10 +283,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               <div>
                 <div className="flex items-center justify-between text-sm">
-                  <label htmlFor="calc-check" className="font-medium text-zinc-200">
+                  <label htmlFor="calc-check" className="font-medium text-[#111111]">
                     {t.calcCheckLabel}
                   </label>
-                  <span className="font-mono-tabular text-base font-semibold text-white">
+                  <span className="font-mono-tabular text-base font-semibold text-[#111111]">
                     {formatRub(avgCheck, language)}
                   </span>
                 </div>
@@ -302,9 +298,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   step={500}
                   value={avgCheck}
                   onChange={(e) => setAvgCheck(Number(e.target.value))}
-                  className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-zinc-800 accent-teal-400"
+                  className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-[#EAE3D5] accent-[#111111]"
                 />
-                <div className="mt-1.5 flex justify-between font-mono-tabular text-[11px] text-zinc-500">
+                <div className="mt-1.5 flex justify-between font-mono-tabular text-[11px] text-[#6B6860]">
                   <span>2 000 ₽</span>
                   <span>50 000 ₽</span>
                   <span>100 000 ₽</span>
@@ -313,10 +309,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               <div>
                 <div className="flex items-center justify-between text-sm">
-                  <label htmlFor="calc-loss" className="font-medium text-zinc-200">
+                  <label htmlFor="calc-loss" className="font-medium text-[#111111]">
                     {t.calcLossLabel}
                   </label>
-                  <span className="font-mono-tabular text-base font-semibold text-rose-400">
+                  <span className="font-mono-tabular text-base font-semibold text-[#B91C1C]">
                     {lossPercent}%
                   </span>
                 </div>
@@ -328,9 +324,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   step={1}
                   value={lossPercent}
                   onChange={(e) => setLossPercent(Number(e.target.value))}
-                  className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-zinc-800 accent-rose-500"
+                  className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-[#EAE3D5] accent-[#B91C1C]"
                 />
-                <div className="mt-1.5 flex justify-between font-mono-tabular text-[11px] text-zinc-500">
+                <div className="mt-1.5 flex justify-between font-mono-tabular text-[11px] text-[#6B6860]">
                   <span>5%</span>
                   <span>25%</span>
                   <span>60%</span>
@@ -338,26 +334,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
 
-            <div className="lg:col-span-5 rounded-xl border border-zinc-800 bg-[#0B0D10] p-6 space-y-5">
+            <div className="lg:col-span-5 rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-6 space-y-5">
               <div>
-                <div className="flex items-center gap-2 text-xs font-medium text-zinc-400">
-                  <ShieldAlert className="h-4 w-4 text-rose-400" aria-hidden="true" />
+                <div className="flex items-center gap-2 text-xs font-medium text-[#6B6860]">
+                  <ShieldAlert className="h-4 w-4 text-[#B91C1C]" aria-hidden="true" />
                   <span>{t.calcMonthlyLossTitle}</span>
                 </div>
-                <div className="mt-2 font-mono-tabular text-3xl font-bold tracking-tight text-rose-400 sm:text-4xl">
+                <div className="mt-2 font-mono-tabular text-3xl font-bold tracking-tight text-[#B91C1C] sm:text-4xl">
                   {formatRub(roi.monthlyLostRevenue, language)}
                 </div>
-                <div className="mt-1.5 text-xs text-zinc-500 tabular-nums">
+                <div className="mt-1.5 text-xs text-[#6B6860] tabular-nums">
                   {t.calcMonthlyLostLeads(roi.lostLeadsPerMonth, roi.monthlyCalls)}
                 </div>
               </div>
 
-              <div className="border-t border-zinc-800 pt-4">
-                <div className="flex items-center gap-2 text-xs font-medium text-zinc-400">
-                  <TrendingUp className="h-4 w-4 text-teal-400" aria-hidden="true" />
+              <div className="border-t border-[#E2DCD0] pt-4">
+                <div className="flex items-center gap-2 text-xs font-medium text-[#6B6860]">
+                  <TrendingUp className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
                   <span>{t.calcRecoveryTitle}</span>
                 </div>
-                <div className="mt-1.5 font-mono-tabular text-2xl font-semibold text-teal-400">
+                <div className="mt-1.5 font-mono-tabular text-2xl font-semibold text-[#15803D]">
                   + {formatRub(roi.recoverableRevenue, language)} {t.calcPerMonth}
                 </div>
               </div>
@@ -365,7 +361,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <button
                 type="button"
                 onClick={handleProtectedAction}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 cursor-pointer"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#111111] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#262626] cursor-pointer"
               >
                 <span>{t.calcCta}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -378,48 +374,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Pricing Section */}
       <section id="pricing" aria-label={t.pricingTitle}>
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+          <h2 className="text-2xl font-bold tracking-tight text-[#111111] sm:text-3xl">
             {t.pricingTitle}
           </h2>
-          <p className="mt-2 text-sm text-zinc-400">
-            {t.pricingSubtitle}
-          </p>
+          <p className="mt-2 text-sm text-[#6B6860]">{t.pricingSubtitle}</p>
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3 items-stretch">
           {t.plans.map((plan) => (
             <div
               key={plan.name}
-              className={`glass-panel-hover flex flex-col justify-between rounded-xl p-6 ${
+              className={`flex flex-col justify-between rounded-3xl border p-6 transition-colors ${
                 plan.featured
-                  ? 'border border-teal-400/50 bg-[#111518]'
-                  : 'glass-panel'
+                  ? 'border-[#111111] bg-[#FFFFFF]'
+                  : 'border-[#E2DCD0] bg-[#FFFFFF]'
               }`}
             >
               <div>
                 <div className="flex items-baseline justify-between">
-                  <h3 className="text-lg font-bold text-white">{plan.name}</h3>
+                  <h3 className="text-lg font-bold text-[#111111]">{plan.name}</h3>
                   {plan.featured && (
-                    <span className="text-xs font-semibold text-teal-400">
+                    <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[11px] font-semibold text-white">
                       {t.pricingPopular}
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-zinc-400">{plan.audience}</p>
+                <p className="mt-1 text-xs text-[#6B6860]">{plan.audience}</p>
 
-                <div className="mt-5 flex items-baseline gap-2 border-b border-zinc-800 pb-5">
-                  <span className="font-mono-tabular text-4xl font-bold text-white">
+                <div className="mt-5 flex items-baseline gap-2 border-b border-[#E2DCD0] pb-5">
+                  <span className="font-mono-tabular text-4xl font-bold text-[#111111]">
                     {plan.price}
                   </span>
-                  <span className="text-xs text-zinc-500">{plan.cadence}</span>
+                  <span className="text-xs text-[#6B6860]">{plan.cadence}</span>
                 </div>
 
-                <ul className="mt-5 space-y-3 text-sm text-zinc-300">
+                <ul className="mt-5 space-y-3 text-sm text-[#111111]/85">
                   {plan.limits.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-2.5">
                       <Check
                         className={`mt-0.5 h-4 w-4 shrink-0 ${
-                          plan.featured ? 'text-teal-400' : 'text-zinc-400'
+                          plan.featured ? 'text-[#15803D]' : 'text-[#6B6860]'
                         }`}
                         aria-hidden="true"
                       />
@@ -432,10 +426,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <button
                 type="button"
                 onClick={handleProtectedAction}
-                className={`mt-8 w-full rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+                className={`mt-8 w-full rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
                   plan.featured
-                    ? 'bg-white text-zinc-950 hover:bg-zinc-200'
-                    : 'border border-zinc-700 bg-[#15181C] text-zinc-100 hover:border-teal-400/50 hover:text-white'
+                    ? 'bg-[#111111] text-white hover:bg-[#262626]'
+                    : 'border border-[#E2DCD0] bg-[#FAF7F2] text-[#111111] hover:bg-[#EAE3D5]/70'
                 }`}
               >
                 {t.pricingCta}

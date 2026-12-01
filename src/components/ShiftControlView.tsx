@@ -7,11 +7,9 @@ import {
   AlertCircle,
   Loader2,
   Trash2,
-  Lock,
+  Clock,
   Building2,
-  Eye,
-  EyeOff,
-  LogIn,
+  Play,
 } from 'lucide-react';
 import {
   TRANSLATIONS,
@@ -25,8 +23,6 @@ import type {
   CurrencyCode,
   ShiftHistoryRecord,
 } from '../types/audit';
-
-const SHIFT_ACCESS_PASSWORD = 'Eb8cc.815';
 
 interface ShiftControlViewProps {
   language: AppLanguage;
@@ -72,22 +68,26 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
 }) => {
   const t = TRANSLATIONS[language].shift;
 
-  const [authCompanyInput, setAuthCompanyInput] = useState<string>('');
-  const [authPasswordInput, setAuthPasswordInput] = useState<string>('');
-  const [showPassword, setShowPassword] = useState<boolean>(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [shakeTrigger, setShakeTrigger] = useState<number>(0);
-
+  const [authCompanyInput, setAuthCompanyInput] = useState<string>(companyName || '');
   const [adminInput, setAdminInput] = useState<string>(
     activeShift?.adminName ||
       (language === 'en' ? 'Anna' : language === 'hy' ? 'Աննա' : 'Анна')
   );
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [shakeTrigger, setShakeTrigger] = useState<number>(0);
+
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isEnding, setIsEnding] = useState<boolean>(false);
   const [shiftNotice, setShiftNotice] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (companyName && !activeShift) {
+      setAuthCompanyInput(companyName);
+    }
+  }, [companyName, activeShift]);
 
   useEffect(() => {
     if (activeShift?.adminName) {
@@ -131,27 +131,24 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
     return { totalCalls, avgScore, lostLeads, lostRevenue };
   }, [activeShift, records]);
 
-  const handleAuthSubmit = (e: React.FormEvent) => {
+  const handleStartSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setShiftNotice(null);
-    const cleanCompany = authCompanyInput.trim();
+    const cleanCompany = authCompanyInput.trim() || companyName.trim();
     if (cleanCompany.length < 2) {
       setAuthError(t.invalidCompanyError);
       setShakeTrigger((c) => c + 1);
       return;
     }
-    if (authPasswordInput !== SHIFT_ACCESS_PASSWORD) {
+    const cleanAdmin = adminInput.trim();
+    if (!cleanAdmin) {
       setAuthError(t.invalidPasswordError);
       setShakeTrigger((c) => c + 1);
       return;
     }
 
     setAuthError(null);
-    setAuthPasswordInput('');
-    const defaultAdmin =
-      adminInput.trim() ||
-      (language === 'en' ? 'Anna' : language === 'hy' ? 'Աննա' : 'Анна');
-    onStartShift(cleanCompany, defaultAdmin);
+    onStartShift(cleanCompany, cleanAdmin);
   };
 
   const handleEndClick = async () => {
@@ -183,16 +180,16 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
   return (
     <div className="space-y-6">
       {!activeShift ? (
-        <section className="glass-panel rounded-xl p-6 sm:p-8" aria-label={t.authTitle}>
+        <section className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-6 sm:p-8" aria-label={t.authTitle}>
           <div className="mx-auto max-w-lg">
             <div className="flex flex-col items-center text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-teal-400/35 bg-[#12161A] text-teal-400">
-                <Lock className="h-5 w-5" aria-hidden="true" />
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] text-[#111111]">
+                <Clock className="h-5 w-5" aria-hidden="true" />
               </div>
-              <h2 className="mt-4 text-xl font-bold tracking-tight text-white">
+              <h2 className="mt-4 text-xl font-bold tracking-tight text-[#111111]">
                 {t.authTitle}
               </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
+              <p className="mt-1.5 text-sm leading-relaxed text-[#6B6860]">
                 {t.authSubtitle}
               </p>
             </div>
@@ -200,31 +197,31 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
             {shiftNotice && (
               <div
                 role="status"
-                className={`mt-5 flex items-start gap-2.5 rounded-lg border px-4 py-3 text-xs ${
+                className={`mt-5 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium ${
                   shiftNotice.type === 'success'
-                    ? 'border-teal-400/35 bg-teal-400/10 text-teal-200'
-                    : 'border-amber-500/35 bg-amber-500/10 text-amber-200'
+                    ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
+                    : 'border-[#FECACA] bg-[#FEE2E2] text-[#B91C1C]'
                 }`}
               >
                 {shiftNotice.type === 'success' ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" />
                 ) : (
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
                 )}
                 <span>{shiftNotice.message}</span>
               </div>
             )}
 
             <form
-              onSubmit={handleAuthSubmit}
-              className="mt-6 space-y-4 rounded-xl border border-zinc-800 bg-[#0B0D10] p-6"
+              onSubmit={handleStartSubmit}
+              className="mt-6 space-y-4 rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-6"
             >
               <div>
                 <label
                   htmlFor="shift-auth-company"
-                  className="flex items-center gap-2 text-xs font-medium text-zinc-300"
+                  className="flex items-center gap-2 text-xs font-semibold text-[#111111]"
                 >
-                  <Building2 className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                  <Building2 className="h-3.5 w-3.5 text-[#6B6860]" aria-hidden="true" />
                   <span>{t.companyNameLabel}</span>
                 </label>
                 <input
@@ -237,44 +234,29 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
                   }}
                   placeholder={t.companyNamePlaceholder}
                   autoComplete="organization"
-                  className="mt-2 w-full rounded-lg border border-zinc-800 bg-[#121418] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
+                  className="mt-2 w-full rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B6860]/60 focus:border-[#111111] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
-                  htmlFor="shift-auth-password"
-                  className="flex items-center gap-2 text-xs font-medium text-zinc-300"
+                  htmlFor="shift-admin-start"
+                  className="flex items-center gap-2 text-xs font-semibold text-[#111111]"
                 >
-                  <Lock className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                  <UserCheck className="h-3.5 w-3.5 text-[#6B6860]" aria-hidden="true" />
                   <span>{t.passwordLabel}</span>
                 </label>
-                <div className="relative mt-2">
-                  <input
-                    id="shift-auth-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={authPasswordInput}
-                    onChange={(e) => {
-                      setAuthPasswordInput(e.target.value);
-                      if (authError) setAuthError(null);
-                    }}
-                    placeholder={t.passwordPlaceholder}
-                    autoComplete="current-password"
-                    className="font-mono-tabular w-full rounded-lg border border-zinc-800 bg-[#121418] px-3.5 py-2.5 pr-11 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? t.hidePassword : t.showPassword}
-                    className="absolute inset-y-0 right-3 flex items-center text-zinc-400 transition-colors hover:text-zinc-200 cursor-pointer"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
+                <input
+                  id="shift-admin-start"
+                  type="text"
+                  value={adminInput}
+                  onChange={(e) => {
+                    setAdminInput(e.target.value);
+                    if (authError) setAuthError(null);
+                  }}
+                  placeholder={t.passwordPlaceholder}
+                  className="mt-2 w-full rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B6860]/60 focus:border-[#111111] focus:outline-none"
+                />
               </div>
 
               {authError && (
@@ -284,53 +266,53 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
                   animate={{ x: [0, -8, 8, -6, 6, -3, 3, 0] }}
                   transition={{ duration: 0.4, ease: 'easeInOut' }}
                   role="alert"
-                  className="flex items-center gap-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200"
+                  className="flex items-center gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEE2E2] px-4 py-3 text-xs font-medium text-[#B91C1C]"
                 >
-                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+                  <AlertCircle className="h-4 w-4 shrink-0 text-[#B91C1C]" aria-hidden="true" />
                   <span>{authError}</span>
                 </motion.div>
               )}
 
               <button
                 type="submit"
-                className="mt-2 inline-flex w-full items-center justify-center gap-2.5 rounded-lg bg-white px-6 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 cursor-pointer"
+                className="mt-2 inline-flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#111111] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#262626] cursor-pointer"
               >
-                <LogIn className="h-4 w-4" aria-hidden="true" />
+                <Play className="h-4 w-4" aria-hidden="true" />
                 <span>{t.loginStartBtn}</span>
               </button>
             </form>
           </div>
         </section>
       ) : (
-        <section className="glass-panel rounded-xl p-6" aria-label={t.title}>
-          <div className="flex flex-col gap-3 border-b border-zinc-800 pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <section className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-6" aria-label={t.title}>
+          <div className="flex flex-col gap-3 border-b border-[#E2DCD0] pb-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-semibold text-white">{t.title}</h2>
-              <p className="mt-1 text-sm text-zinc-400">
+              <h2 className="text-base font-bold text-[#111111]">{t.title}</h2>
+              <p className="mt-1 text-sm text-[#6B6860]">
                 {t.activeCompanyLabel}:{' '}
-                <span className="font-semibold text-white">
+                <span className="font-bold text-[#111111]">
                   {activeShift.companyName || companyName}
                 </span>
               </p>
             </div>
-            <div className="shrink-0 text-xs font-semibold text-teal-400">
+            <div className="shrink-0 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-3 py-1 text-xs font-semibold text-[#15803D]">
               {t.statusActive}
             </div>
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
-            <div className="lg:col-span-6 flex flex-col justify-between gap-6 rounded-xl border border-zinc-800 bg-[#0B0D10] p-6">
+            <div className="lg:col-span-6 flex flex-col justify-between gap-6 rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-6">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <div className="text-xs font-medium text-zinc-400">{t.timerLabel}</div>
-                  <div className="mt-2 font-mono-tabular text-4xl font-bold tracking-tight text-teal-400 sm:text-5xl">
+                  <div className="text-xs font-semibold text-[#6B6860]">{t.timerLabel}</div>
+                  <div className="mt-2 font-mono-tabular text-4xl font-bold tracking-tight text-[#111111] sm:text-5xl">
                     {formatDurationHMS(elapsedSeconds)}
                   </div>
                 </div>
 
                 <div className="text-left sm:text-right">
-                  <div className="text-xs text-zinc-500">{t.startedAtLabel}</div>
-                  <div className="mt-1 font-mono-tabular text-sm font-medium text-zinc-200">
+                  <div className="text-xs text-[#6B6860]">{t.startedAtLabel}</div>
+                  <div className="mt-1 font-mono-tabular text-sm font-semibold text-[#111111]">
                     {startedAtFormatted}
                   </div>
                 </div>
@@ -339,9 +321,9 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
               <div>
                 <label
                   htmlFor="shift-admin-input"
-                  className="flex items-center gap-2 text-xs font-medium text-zinc-300"
+                  className="flex items-center gap-2 text-xs font-semibold text-[#111111]"
                 >
-                  <UserCheck className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                  <UserCheck className="h-3.5 w-3.5 text-[#6B6860]" aria-hidden="true" />
                   <span>{t.adminLabel}</span>
                 </label>
                 <input
@@ -353,7 +335,7 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
                     onUpdateShiftAdmin(e.target.value);
                   }}
                   placeholder={t.adminPlaceholder}
-                  className="mt-2 w-full rounded-lg border border-zinc-800 bg-[#121418] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
+                  className="mt-2 w-full rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B6860]/60 focus:border-[#111111] focus:outline-none"
                 />
               </div>
 
@@ -361,7 +343,7 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
                 type="button"
                 onClick={handleEndClick}
                 disabled={isEnding}
-                className="inline-flex w-full items-center justify-center gap-2.5 rounded-lg border border-rose-500/45 bg-rose-500/15 px-6 py-3 text-sm font-semibold text-rose-300 transition-colors hover:bg-rose-500/25 disabled:opacity-60 cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEE2E2] px-6 py-3 text-sm font-semibold text-[#B91C1C] transition-colors hover:bg-[#FECACA]/70 disabled:opacity-60 cursor-pointer"
               >
                 {isEnding ? (
                   <>
@@ -377,36 +359,36 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
               </button>
             </div>
 
-            <div className="lg:col-span-6 flex flex-col justify-between rounded-xl border border-zinc-800 bg-[#0B0D10] p-6">
-              <div className="text-xs font-semibold tracking-wide text-zinc-400">
+            <div className="lg:col-span-6 flex flex-col justify-between rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-6">
+              <div className="text-xs font-bold tracking-wide text-[#6B6860]">
                 {t.currentMetricsTitle}
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-4 flex-1">
-                <div className="rounded-lg border border-zinc-800 bg-[#121418] p-4 flex flex-col justify-between">
-                  <div className="text-xs text-zinc-400">{t.metricCalls}</div>
-                  <div className="mt-2 font-mono-tabular text-3xl font-semibold text-white">
+                <div className="rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] p-4 flex flex-col justify-between">
+                  <div className="text-xs text-[#6B6860]">{t.metricCalls}</div>
+                  <div className="mt-2 font-mono-tabular text-3xl font-bold text-[#111111]">
                     {liveShiftMetrics.totalCalls}
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-zinc-800 bg-[#121418] p-4 flex flex-col justify-between">
-                  <div className="text-xs text-zinc-400">{t.metricAvgScore}</div>
-                  <div className="mt-2 font-mono-tabular text-3xl font-semibold text-teal-400">
+                <div className="rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] p-4 flex flex-col justify-between">
+                  <div className="text-xs text-[#6B6860]">{t.metricAvgScore}</div>
+                  <div className="mt-2 font-mono-tabular text-3xl font-bold text-[#15803D]">
                     {liveShiftMetrics.avgScore > 0 ? `${liveShiftMetrics.avgScore} / 10` : '—'}
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-rose-500/30 bg-[#151113] p-4 flex flex-col justify-between">
-                  <div className="text-xs text-zinc-400">{t.metricLostLeads}</div>
-                  <div className="mt-2 font-mono-tabular text-3xl font-semibold text-rose-400">
+                <div className="rounded-xl border border-[#FECACA] bg-[#FFFFFF] p-4 flex flex-col justify-between">
+                  <div className="text-xs text-[#6B6860]">{t.metricLostLeads}</div>
+                  <div className="mt-2 font-mono-tabular text-3xl font-bold text-[#B91C1C]">
                     {liveShiftMetrics.lostLeads}
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-rose-500/30 bg-[#151113] p-4 flex flex-col justify-between">
-                  <div className="text-xs text-zinc-400">{t.metricLostRev}</div>
-                  <div className="mt-2 font-mono-tabular text-2xl font-semibold text-rose-400">
+                <div className="rounded-xl border border-[#FECACA] bg-[#FFFFFF] p-4 flex flex-col justify-between">
+                  <div className="text-xs text-[#6B6860]">{t.metricLostRev}</div>
+                  <div className="mt-2 font-mono-tabular text-2xl font-bold text-[#B91C1C]">
                     {formatCurrencyAmount(liveShiftMetrics.lostRevenue, language, currency)}
                   </div>
                 </div>
@@ -416,18 +398,18 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
         </section>
       )}
 
-      <section className="glass-panel rounded-xl overflow-hidden" aria-label={t.historyTitle}>
-        <div className="flex flex-col gap-3 border-b border-zinc-800 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] overflow-hidden" aria-label={t.historyTitle}>
+        <div className="flex flex-col gap-3 border-b border-[#E2DCD0] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-base font-semibold text-white">{t.historyTitle}</h3>
-            <p className="mt-0.5 text-xs text-zinc-400">{t.historySubtitle}</p>
+            <h3 className="text-base font-bold text-[#111111]">{t.historyTitle}</h3>
+            <p className="mt-0.5 text-xs text-[#6B6860]">{t.historySubtitle}</p>
           </div>
 
           {shiftHistory.length > 0 && (
             <button
               type="button"
               onClick={onClearHistory}
-              className="inline-flex items-center gap-1.5 self-start rounded-lg border border-zinc-800 bg-[#15181C] px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-rose-400 cursor-pointer"
+              className="inline-flex items-center gap-1.5 self-start rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-1.5 text-xs font-semibold text-[#6B6860] transition-colors hover:border-[#FECACA] hover:bg-[#FEE2E2] hover:text-[#B91C1C] cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>{t.clearHistory}</span>
@@ -437,14 +419,14 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
 
         {shiftHistory.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <p className="text-sm font-medium text-zinc-200">{t.historyEmptyTitle}</p>
-            <p className="mt-1 text-xs text-zinc-500">{t.historyEmptySub}</p>
+            <p className="text-sm font-semibold text-[#111111]">{t.historyEmptyTitle}</p>
+            <p className="mt-1 text-xs text-[#6B6860]">{t.historyEmptySub}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-zinc-800 bg-[#0D0F12] text-xs font-medium text-zinc-500">
+                <tr className="border-b border-[#E2DCD0] bg-[#FAF7F2] text-xs font-semibold text-[#6B6860]">
                   <th className="px-6 py-3 whitespace-nowrap">{t.colCompany}</th>
                   <th className="px-4 py-3 whitespace-nowrap">{t.colAdmin}</th>
                   <th className="px-4 py-3 whitespace-nowrap">{t.colPeriod}</th>
@@ -456,42 +438,42 @@ export const ShiftControlView: React.FC<ShiftControlViewProps> = ({
                   <th className="px-6 py-3 whitespace-nowrap">{t.colTelegram}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/70">
+              <tbody className="divide-y divide-[#E2DCD0]">
                 {shiftHistory.map((item) => (
-                  <tr key={item.id} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="px-6 py-3.5 font-semibold text-white whitespace-nowrap">
+                  <tr key={item.id} className="hover:bg-[#FAF7F2]/60 transition-colors">
+                    <td className="px-6 py-3.5 font-bold text-[#111111] whitespace-nowrap">
                       {item.companyName || companyName}
                     </td>
-                    <td className="px-4 py-3.5 font-medium text-zinc-300 whitespace-nowrap">
+                    <td className="px-4 py-3.5 font-medium text-[#111111] whitespace-nowrap">
                       {item.adminName}
                     </td>
-                    <td className="px-4 py-3.5 font-mono-tabular text-xs text-zinc-400 whitespace-nowrap">
+                    <td className="px-4 py-3.5 font-mono-tabular text-xs text-[#6B6860] whitespace-nowrap">
                       {formatTimeRange(item.startedAt, item.endedAt, language)}
                     </td>
-                    <td className="px-4 py-3.5 font-mono-tabular text-xs font-semibold text-teal-400 whitespace-nowrap">
+                    <td className="px-4 py-3.5 font-mono-tabular text-xs font-bold text-[#111111] whitespace-nowrap">
                       {formatDurationHMS(item.durationSeconds)}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono-tabular text-xs text-zinc-200 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right font-mono-tabular text-xs text-[#111111] whitespace-nowrap">
                       {item.totalCalls}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono-tabular text-xs text-zinc-200 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right font-mono-tabular text-xs text-[#111111] whitespace-nowrap">
                       {item.averageScore > 0 ? `${item.averageScore} / 10` : '—'}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono-tabular text-xs text-rose-400 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right font-mono-tabular text-xs font-semibold text-[#B91C1C] whitespace-nowrap">
                       {item.lostLeads}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono-tabular text-xs font-semibold text-rose-400 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right font-mono-tabular text-xs font-bold text-[#B91C1C] whitespace-nowrap">
                       {formatCurrencyAmount(item.totalLostRevenue, language, item.currency)}
                     </td>
                     <td className="px-6 py-3.5 whitespace-nowrap text-xs">
                       {item.telegramSent ? (
-                        <span className="text-teal-400">{t.tgSent}</span>
+                        <span className="font-semibold text-[#15803D]">{t.tgSent}</span>
                       ) : item.telegramError ? (
-                        <span className="text-amber-400" title={item.telegramError}>
+                        <span className="font-semibold text-[#B91C1C]" title={item.telegramError}>
                           {t.tgError}
                         </span>
                       ) : (
-                        <span className="text-zinc-500">{t.tgPreview}</span>
+                        <span className="text-[#6B6860]">{t.tgPreview}</span>
                       )}
                     </td>
                   </tr>

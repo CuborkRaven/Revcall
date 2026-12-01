@@ -28,11 +28,11 @@ export const TelegramBotWidget: React.FC<TelegramBotWidgetProps> = ({
   return (
     <aside
       aria-label={t.title}
-      className="glass-panel flex flex-col overflow-hidden rounded-xl"
+      className="flex flex-col overflow-hidden rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF]"
     >
-      <div className="flex items-center justify-between gap-3 border-b border-zinc-800 bg-[#0D0F12] px-4 py-3.5">
+      <div className="flex items-center justify-between gap-3 border-b border-[#E2DCD0] bg-[#FAF7F2] px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-teal-400/35 bg-[#0A0E14]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2DCD0] bg-[#0A0E14]">
             <img
               src="/logo.png"
               alt="RevCall"
@@ -41,17 +41,17 @@ export const TelegramBotWidget: React.FC<TelegramBotWidgetProps> = ({
             />
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-white">
+            <div className="truncate text-sm font-bold text-[#111111]">
               {t.title}
             </div>
-            <div className="truncate text-xs text-teal-400">
+            <div className={`truncate text-xs font-medium ${isBotConfigured ? 'text-[#15803D]' : 'text-[#6B6860]'}`}>
               {isBotConfigured ? t.subConnected : t.subPreview}
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="font-mono-tabular text-xs font-medium text-zinc-400">
+          <span className="font-mono-tabular text-xs font-semibold text-[#6B6860]">
             {alerts.length}
           </span>
           {alerts.length > 0 && (
@@ -59,7 +59,7 @@ export const TelegramBotWidget: React.FC<TelegramBotWidgetProps> = ({
               type="button"
               onClick={onClearAlerts}
               aria-label="Clear alerts"
-              className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white cursor-pointer"
+              className="rounded-lg p-1.5 text-[#6B6860] transition-colors hover:bg-[#FFFFFF] hover:text-[#111111] cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -70,13 +70,13 @@ export const TelegramBotWidget: React.FC<TelegramBotWidgetProps> = ({
       <div className="flex-1 space-y-3 overflow-y-auto p-4 max-h-[660px]">
         {alerts.length === 0 ? (
           <div className="flex min-h-[260px] flex-col items-center justify-center px-4 text-center">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-[#15181C] text-zinc-400">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] text-[#6B6860]">
               <Send className="h-4 w-4" aria-hidden="true" />
             </div>
-            <p className="mt-3 text-xs font-medium text-zinc-200">
+            <p className="mt-3 text-xs font-semibold text-[#111111]">
               {t.emptyTitle}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+            <p className="mt-1 text-xs leading-relaxed text-[#6B6860]">
               {t.emptySub}
             </p>
           </div>
@@ -91,34 +91,34 @@ export const TelegramBotWidget: React.FC<TelegramBotWidgetProps> = ({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className={`rounded-xl border p-3.5 transition-colors ${
+                  className={`rounded-2xl border p-3.5 transition-colors ${
                     alert.isNew
-                      ? 'border-rose-500/40 bg-[#151114]'
-                      : 'border-zinc-800 bg-[#0D0F12]'
+                      ? 'border-[#FECACA] bg-[#FEE2E2]/40'
+                      : 'border-[#E2DCD0] bg-[#FAF7F2]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-                    <span className="truncate text-xs font-semibold text-rose-400">
+                  <div className="flex items-center justify-between gap-2 border-b border-[#E2DCD0] pb-2">
+                    <span className="truncate text-xs font-bold text-[#B91C1C]">
                       {alert.title}
                     </span>
-                    <span className="font-mono-tabular shrink-0 text-[11px] text-zinc-500">
+                    <span className="font-mono-tabular shrink-0 text-[11px] text-[#6B6860]">
                       {alert.timestamp}
                     </span>
                   </div>
 
-                  <pre className="mt-2.5 whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-200">
+                  <pre className="mt-2.5 whitespace-pre-wrap font-sans text-xs leading-relaxed text-[#111111]">
                     {alert.text}
                   </pre>
 
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-2.5">
-                    <div className="flex items-center gap-2 text-[11px] text-zinc-400 tabular-nums">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2DCD0] pt-2.5">
+                    <div className="flex items-center gap-2 text-[11px] text-[#6B6860] tabular-nums">
                       {alert.score > 0 && (
                         <span>{t.scoreLabel}: {alert.score}/10</span>
                       )}
                       {alert.potentialRevenue > 0 && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-rose-400 font-medium">
+                          <span className="text-[#B91C1C] font-semibold">
                             -{formatCurrencyAmount(alert.potentialRevenue, language, alert.currency || defaultCurrency)}
                           </span>
                         </>
@@ -126,13 +126,13 @@ export const TelegramBotWidget: React.FC<TelegramBotWidgetProps> = ({
                       {alert.deliveryStatus === 'sent' && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-teal-400">{t.sentBadge}</span>
+                          <span className="text-[#15803D] font-medium">{t.sentBadge}</span>
                         </>
                       )}
                       {alert.deliveryStatus === 'error' && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-amber-400" title={alert.deliveryError}>
+                          <span className="text-[#B91C1C]" title={alert.deliveryError}>
                             {t.errorBadge}
                           </span>
                         </>
@@ -143,7 +143,7 @@ export const TelegramBotWidget: React.FC<TelegramBotWidgetProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenRecord(alert.recordId)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-teal-400 transition-colors hover:text-teal-300 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#111111] hover:underline cursor-pointer"
                       >
                         <span>{t.openBreakdown}</span>
                         <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -157,12 +157,12 @@ export const TelegramBotWidget: React.FC<TelegramBotWidgetProps> = ({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-zinc-800 bg-[#0D0F12] px-4 py-2.5 text-[11px] text-zinc-500">
+      <div className="flex items-center justify-between gap-2 border-t border-[#E2DCD0] bg-[#FAF7F2] px-4 py-2.5 text-[11px] text-[#6B6860]">
         <span>{t.footerHint}</span>
         <button
           type="button"
           onClick={onOpenSettings}
-          className="text-teal-400 hover:text-teal-300 cursor-pointer"
+          className="font-semibold text-[#111111] hover:underline cursor-pointer"
         >
           {isBotConfigured ? t.editToken : t.connectBot}
         </button>

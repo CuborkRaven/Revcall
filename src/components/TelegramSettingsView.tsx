@@ -139,20 +139,20 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
 
   return (
     <section aria-label={t.title} className="space-y-6">
-      <div className="glass-panel rounded-xl p-6">
+      <div className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-teal-400/35 bg-[#12161A] text-teal-400">
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] text-[#111111]">
               <Languages className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
               <label
                 htmlFor="report-language-select"
-                className="block text-sm font-semibold text-white"
+                className="block text-sm font-bold text-[#111111]"
               >
                 {t.reportLanguageLabel}
               </label>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400 max-w-2xl">
+              <p className="mt-1 text-xs leading-relaxed text-[#6B6860] max-w-2xl">
                 {t.reportLanguageHint}
               </p>
             </div>
@@ -163,40 +163,36 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
               id="report-language-select"
               value={reportLanguage}
               onChange={(e) => onChangeReportLanguage(e.target.value as ReportLanguage)}
-              className="w-full rounded-lg border border-zinc-800 bg-[#0A0B0D] px-3.5 py-2.5 text-sm font-medium text-zinc-100 focus:border-teal-400/65 focus:outline-none cursor-pointer"
+              className="w-full rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm font-semibold text-[#111111] focus:border-[#111111] focus:outline-none cursor-pointer"
             >
-              <option value="auto" className="bg-zinc-900 text-zinc-100">
-                {t.reportLanguageOptions.auto}
-              </option>
-              <option value="ru" className="bg-zinc-900 text-zinc-100">
-                {t.reportLanguageOptions.ru}
-              </option>
-              <option value="en" className="bg-zinc-900 text-zinc-100">
-                {t.reportLanguageOptions.en}
-              </option>
-              <option value="hy" className="bg-zinc-900 text-zinc-100">
-                {t.reportLanguageOptions.hy}
-              </option>
+              <option value="auto">{t.reportLanguageOptions.auto}</option>
+              <option value="ru">{t.reportLanguageOptions.ru}</option>
+              <option value="en">{t.reportLanguageOptions.en}</option>
+              <option value="hy">{t.reportLanguageOptions.hy}</option>
             </select>
           </div>
         </div>
       </div>
 
-      <div className="glass-panel rounded-xl p-6">
-        <div className="flex flex-col gap-3 border-b border-zinc-800 pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-6">
+        <div className="flex flex-col gap-3 border-b border-[#E2DCD0] pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-bold text-[#111111]">
               {t.title} — {companyName}
             </h2>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-[#6B6860]">
               {t.subtitle}
             </p>
           </div>
-          <div className="text-xs font-medium shrink-0">
+          <div className="text-xs font-semibold shrink-0">
             {isConfigured ? (
-              <span className="text-teal-400">{t.statusActive}</span>
+              <span className="rounded-lg border border-[#BBF7D0] bg-[#DCFCE7] px-2.5 py-1 text-[#15803D]">
+                {t.statusActive}
+              </span>
             ) : (
-              <span className="text-zinc-500">{t.statusInactive}</span>
+              <span className="rounded-lg border border-[#E2DCD0] bg-[#FAF7F2] px-2.5 py-1 text-[#6B6860]">
+                {t.statusInactive}
+              </span>
             )}
           </div>
         </div>
@@ -206,7 +202,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
             <div>
               <label
                 htmlFor="tg-bot-token"
-                className="block text-xs font-medium text-zinc-300"
+                className="block text-xs font-semibold text-[#111111]"
               >
                 {t.tokenLabel}
               </label>
@@ -217,13 +213,13 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
                   value={botToken}
                   onChange={(e) => setBotToken(e.target.value)}
                   placeholder="1234567890:AAHxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  className="font-mono-tabular w-full rounded-lg border border-zinc-800 bg-[#0A0B0D] px-3.5 py-2.5 pr-11 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
+                  className="font-mono-tabular w-full rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3.5 py-2.5 pr-11 text-sm text-[#111111] placeholder:text-[#6B6860]/60 focus:border-[#111111] focus:bg-white focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowToken((prev) => !prev)}
                   aria-label="Toggle token visibility"
-                  className="absolute inset-y-0 right-3 flex items-center text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  className="absolute inset-y-0 right-3 flex items-center text-[#6B6860] hover:text-[#111111] cursor-pointer"
                 >
                   {showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -233,7 +229,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
             <div>
               <label
                 htmlFor="tg-chat-id"
-                className="block text-xs font-medium text-zinc-300"
+                className="block text-xs font-semibold text-[#111111]"
               >
                 {t.chatIdLabel}
               </label>
@@ -243,23 +239,23 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
                 value={chatId}
                 onChange={(e) => setChatId(e.target.value)}
                 placeholder={t.chatIdPlaceholder}
-                className="font-mono-tabular mt-2 w-full rounded-lg border border-zinc-800 bg-[#0A0B0D] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
+                className="font-mono-tabular mt-2 w-full rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B6860]/60 focus:border-[#111111] focus:bg-white focus:outline-none"
               />
             </div>
 
             {testResult && (
               <div
                 role="status"
-                className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-xs ${
+                className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium ${
                   testResult.type === 'success'
-                    ? 'border-teal-400/35 bg-teal-400/10 text-teal-200'
-                    : 'border-rose-500/35 bg-rose-500/10 text-rose-200'
+                    ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
+                    : 'border-[#FECACA] bg-[#FEE2E2] text-[#B91C1C]'
                 }`}
               >
                 {testResult.type === 'success' ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" />
                 ) : (
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
                 )}
                 <span>{testResult.message}</span>
               </div>
@@ -268,7 +264,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#111111] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#262626] cursor-pointer"
               >
                 <Save className="h-4 w-4" aria-hidden="true" />
                 <span>{savedNotice ? t.savedBtn : t.saveBtn}</span>
@@ -278,7 +274,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
                 type="button"
                 onClick={handleTestSend}
                 disabled={isTesting}
-                className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-[#15181C] px-4 py-2.5 text-sm font-medium text-zinc-100 transition-colors hover:border-teal-400/50 hover:text-white disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-4 py-2.5 text-sm font-semibold text-[#111111] transition-colors hover:border-[#111111] disabled:opacity-60 cursor-pointer"
               >
                 {isTesting ? (
                   <>
@@ -287,7 +283,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
                   </>
                 ) : (
                   <>
-                    <Send className="h-4 w-4 text-teal-400" aria-hidden="true" />
+                    <Send className="h-4 w-4" aria-hidden="true" />
                     <span>{t.testBtn}</span>
                   </>
                 )}
@@ -295,14 +291,14 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
             </div>
           </form>
 
-          <div className="lg:col-span-5 rounded-xl border border-zinc-800 bg-[#0B0D10] p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-white">
+          <div className="lg:col-span-5 rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-5 space-y-4">
+            <h3 className="text-sm font-bold text-[#111111]">
               {t.guideTitle}
             </h3>
-            <ol className="space-y-2.5 text-xs leading-relaxed text-zinc-300">
+            <ol className="space-y-2.5 text-xs leading-relaxed text-[#6B6860]">
               {t.guideSteps.map((step, i) => (
                 <li key={i}>
-                  <span className="font-mono-tabular font-semibold text-teal-400">
+                  <span className="font-mono-tabular font-bold text-[#111111]">
                     0{i + 1}.
                   </span>{' '}
                   {step}
@@ -313,17 +309,17 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
         </div>
       </div>
 
-      <div className="glass-panel rounded-xl p-6">
-        <div className="flex flex-col gap-4 border-b border-zinc-800 pb-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-6">
+        <div className="flex flex-col gap-4 border-b border-[#E2DCD0] pb-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-teal-400/35 bg-[#12161A] text-teal-400">
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] text-[#111111]">
               <Smartphone className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-white">
+              <h3 className="text-base font-bold text-[#111111]">
                 {t.androidTitle}
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400 max-w-2xl">
+              <p className="mt-1 text-xs leading-relaxed text-[#6B6860] max-w-2xl">
                 {t.androidSubtitle}
               </p>
             </div>
@@ -333,7 +329,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
         <div className="mt-5 space-y-3">
           <label
             htmlFor="android-upload-endpoint"
-            className="block text-xs font-medium text-zinc-300"
+            className="block text-xs font-semibold text-[#111111]"
           >
             {t.androidUrlLabel}
           </label>
@@ -344,16 +340,16 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
               readOnly
               value={uploadEndpointUrl}
               onClick={(e) => (e.target as HTMLInputElement).select()}
-              className="font-mono-tabular w-full rounded-lg border border-zinc-800 bg-[#0A0B0D] px-3.5 py-2.5 text-xs sm:text-sm text-zinc-100 focus:border-teal-400/65 focus:outline-none"
+              className="font-mono-tabular w-full rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3.5 py-2.5 text-xs sm:text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
             />
             <button
               type="button"
               onClick={handleCopyEndpoint}
-              className="inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-white px-4 py-2.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-[#111111] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#262626] cursor-pointer"
             >
               {copiedEndpoint ? (
                 <>
-                  <Check className="h-4 w-4 text-teal-600" aria-hidden="true" />
+                  <Check className="h-4 w-4 text-[#DCFCE7]" aria-hidden="true" />
                   <span>{t.copiedUrlBtn}</span>
                 </>
               ) : (
@@ -368,7 +364,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
             <div className="pt-2 space-y-2">
               <label
                 htmlFor="android-company-api-key"
-                className="block text-xs font-medium text-zinc-300"
+                className="block text-xs font-semibold text-[#111111]"
               >
                 API Key ({companyName})
               </label>
@@ -379,7 +375,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
                   readOnly
                   value={companyApiKey}
                   onClick={(e) => (e.target as HTMLInputElement).select()}
-                  className="font-mono-tabular w-full rounded-lg border border-teal-400/35 bg-[#0A0B0D] px-3.5 py-2.5 text-xs sm:text-sm text-teal-300 focus:border-teal-400/70 focus:outline-none"
+                  className="font-mono-tabular w-full rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-[#111111] focus:border-[#111111] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -392,11 +388,11 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
                       // ignore
                     }
                   }}
-                  className="inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-zinc-700 bg-[#15181C] px-4 py-2.5 text-xs font-semibold text-zinc-100 transition-colors hover:border-teal-400/50 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-4 py-2.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#111111] cursor-pointer"
                 >
                   {copiedApiKey ? (
                     <>
-                      <Check className="h-4 w-4 text-teal-400" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
                       <span>{TRANSLATIONS[language].drawer.copied}</span>
                     </>
                   ) : (
@@ -410,8 +406,8 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
             </div>
           )}
 
-          <p className="text-xs text-zinc-500 leading-relaxed">
-            <span className="font-medium text-zinc-300">{t.androidFieldsLabel}</span>{' '}
+          <p className="text-xs text-[#6B6860] leading-relaxed">
+            <span className="font-semibold text-[#111111]">{t.androidFieldsLabel}</span>{' '}
             {t.androidFieldsNote}
           </p>
         </div>

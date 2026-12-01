@@ -137,27 +137,27 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
 
   return (
     <section aria-label={t.title} className="space-y-6">
-      <div className="glass-panel rounded-xl p-6">
-        <div className="flex flex-col gap-4 border-b border-zinc-800 pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-6">
+        <div className="flex flex-col gap-4 border-b border-[#E2DCD0] pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-bold text-[#111111]">
               {t.title}
             </h2>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-[#6B6860]">
               {t.subtitle}
             </p>
           </div>
 
           <div className="flex items-center gap-4 shrink-0">
-            <div className="text-xs text-zinc-400 tabular-nums">
-              {t.activeLabel}: <span className="font-mono-tabular font-semibold text-white">{activeCount}</span>
+            <div className="text-xs text-[#6B6860] tabular-nums">
+              {t.activeLabel}: <span className="font-mono-tabular font-bold text-[#111111]">{activeCount}</span>
               <span className="mx-1.5" aria-hidden="true">·</span>
-              {t.criticalLabel}: <span className="font-mono-tabular font-semibold text-rose-400">{criticalCount}</span>
+              {t.criticalLabel}: <span className="font-mono-tabular font-bold text-[#B91C1C]">{criticalCount}</span>
             </div>
             <button
               type="button"
               onClick={onResetDefaults}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-800 bg-[#15181C] px-3.5 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-teal-400/50 hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3.5 py-2 text-xs font-semibold text-[#111111] transition-colors hover:border-[#111111] cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.resetBtn}</span>
@@ -169,16 +169,16 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
           <div className="lg:col-span-5 space-y-5">
             <form
               onSubmit={handleCreate}
-              className="rounded-xl border border-zinc-800 bg-[#0B0D10] p-5 space-y-4"
+              className="rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-5 space-y-4"
             >
-              <h3 className="text-sm font-semibold text-white">
+              <h3 className="text-sm font-bold text-[#111111]">
                 {t.addFormTitle}
               </h3>
 
               <div>
                 <label
                   htmlFor="new-rule-title"
-                  className="block text-xs font-medium text-zinc-300"
+                  className="block text-xs font-semibold text-[#111111]"
                 >
                   {t.ruleTitleLabel}
                 </label>
@@ -188,14 +188,14 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder={t.ruleTitlePlaceholder}
-                  className="mt-1.5 w-full rounded-lg border border-zinc-800 bg-[#121418] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B6860]/60 focus:border-[#111111] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="new-rule-desc"
-                  className="block text-xs font-medium text-zinc-300"
+                  className="block text-xs font-semibold text-[#111111]"
                 >
                   {t.ruleDescLabel}
                 </label>
@@ -205,16 +205,16 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
                   value={newDescription}
                   onChange={(e) => setNewDescription(e.target.value)}
                   placeholder={t.ruleDescPlaceholder}
-                  className="mt-1.5 w-full resize-none rounded-lg border border-zinc-800 bg-[#121418] p-3 text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/65 focus:outline-none"
+                  className="mt-1.5 w-full resize-none rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] p-3 text-xs leading-relaxed text-[#111111] placeholder:text-[#6B6860]/60 focus:border-[#111111] focus:outline-none"
                 />
               </div>
 
-              <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer select-none">
+              <label className="flex items-center gap-2.5 text-xs font-medium text-[#111111] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={newIsCritical}
                   onChange={(e) => setNewIsCritical(e.target.checked)}
-                  className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-teal-400"
+                  className="h-4 w-4 rounded border-[#E2DCD0] accent-[#111111]"
                 />
                 <span>{t.criticalCheckbox}</span>
               </label>
@@ -222,7 +222,7 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
               <button
                 type="submit"
                 disabled={!newTitle.trim()}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>{t.addBtn}</span>
@@ -230,7 +230,7 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
             </form>
 
             <div>
-              <div className="text-xs font-medium text-zinc-400">
+              <div className="text-xs font-semibold text-[#6B6860]">
                 {t.presetsLabel}
               </div>
               <div className="mt-2.5 space-y-2">
@@ -251,10 +251,10 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
                           isCritical: tpl.isCritical,
                         })
                       }
-                      className="flex w-full items-center justify-between gap-3 rounded-lg border border-zinc-800 bg-[#0B0D10] px-3.5 py-2.5 text-left text-xs text-zinc-300 transition-colors hover:border-teal-400/45 hover:text-white disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3.5 py-2.5 text-left text-xs text-[#111111] transition-colors hover:border-[#111111] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
                     >
-                      <span className="truncate">{tpl.title}</span>
-                      <span className="shrink-0 text-teal-400">
+                      <span className="truncate font-medium">{tpl.title}</span>
+                      <span className="shrink-0 font-semibold text-[#111111]">
                         {alreadyExists ? t.addedLabel : t.addLabel}
                       </span>
                     </button>
@@ -266,11 +266,11 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
 
           <div className="lg:col-span-7 space-y-3">
             {rules.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-800 p-10 text-center">
-                <p className="text-sm font-medium text-zinc-200">
+              <div className="rounded-2xl border border-dashed border-[#E2DCD0] bg-[#FAF7F2] p-10 text-center">
+                <p className="text-sm font-semibold text-[#111111]">
                   {t.emptyTitle}
                 </p>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-[#6B6860]">
                   {t.emptySub}
                 </p>
               </div>
@@ -281,10 +281,10 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
                 return (
                   <div
                     key={rule.id}
-                    className={`rounded-xl border p-4 transition-colors ${
+                    className={`rounded-2xl border p-4 transition-colors ${
                       rule.enabled
-                        ? 'border-zinc-800 bg-[#0B0D10]'
-                        : 'border-zinc-900 bg-[#090A0C] opacity-60'
+                        ? 'border-[#E2DCD0] bg-[#FFFFFF]'
+                        : 'border-[#E2DCD0]/60 bg-[#FAF7F2] opacity-60'
                     }`}
                   >
                     {isEditing ? (
@@ -293,26 +293,26 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
                           type="text"
                           value={editTitle}
                           onChange={(e) => setEditTitle(e.target.value)}
-                          className="w-full rounded-lg border border-zinc-700 bg-[#121418] px-3 py-2 text-sm text-zinc-100 focus:border-teal-400/65 focus:outline-none"
+                          className="w-full rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
                         />
                         <textarea
                           rows={2}
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
-                          className="w-full resize-none rounded-lg border border-zinc-700 bg-[#121418] p-3 text-xs text-zinc-200 focus:border-teal-400/65 focus:outline-none"
+                          className="w-full resize-none rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] p-3 text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
                         />
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setEditingId(null)}
-                            className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                            className="rounded-xl px-3 py-1.5 text-xs font-medium text-[#6B6860] hover:text-[#111111] cursor-pointer"
                           >
                             {t.cancel}
                           </button>
                           <button
                             type="button"
                             onClick={() => saveEdit(rule.id)}
-                            className="rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 cursor-pointer"
+                            className="rounded-xl bg-[#111111] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#262626] cursor-pointer"
                           >
                             {t.save}
                           </button>
@@ -326,21 +326,21 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
                             onClick={() => onToggleRule(rule.id)}
                             aria-label="Toggle rule"
                             className={`mt-0.5 shrink-0 transition-colors cursor-pointer ${
-                              rule.enabled ? 'text-teal-400' : 'text-zinc-600'
+                              rule.enabled ? 'text-[#15803D]' : 'text-[#6B6860]/50'
                             }`}
                           >
                             <CheckCircle2 className="h-5 w-5" />
                           </button>
 
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-white">
-                              <span className="font-mono-tabular text-xs text-zinc-500">
+                            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#111111]">
+                              <span className="font-mono-tabular text-xs text-[#6B6860]">
                                 {String(index + 1).padStart(2, '0')}.
                               </span>
                               <span>{rule.title}</span>
                             </div>
                             {rule.description && (
-                              <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+                              <p className="mt-1 text-xs leading-relaxed text-[#6B6860]">
                                 {rule.description}
                               </p>
                             )}
@@ -350,8 +350,8 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
                                 onClick={() => onToggleCritical(rule.id)}
                                 className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
                                   rule.isCritical
-                                    ? 'text-rose-400 font-medium'
-                                    : 'text-zinc-400 hover:text-zinc-200'
+                                    ? 'text-[#B91C1C] font-semibold'
+                                    : 'text-[#6B6860] hover:text-[#111111]'
                                 }`}
                               >
                                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -359,11 +359,11 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
                                   {rule.isCritical ? t.criticalBadge : t.normalBadge}
                                 </span>
                               </button>
-                              <span className="text-zinc-700" aria-hidden="true">·</span>
+                              <span className="text-[#E2DCD0]" aria-hidden="true">·</span>
                               <button
                                 type="button"
                                 onClick={() => startEdit(rule)}
-                                className="text-zinc-400 transition-colors hover:text-white cursor-pointer"
+                                className="font-medium text-[#6B6860] transition-colors hover:text-[#111111] cursor-pointer"
                               >
                                 {t.edit}
                               </button>
@@ -375,7 +375,7 @@ export const ChecklistSettingsView: React.FC<ChecklistSettingsViewProps> = ({
                           type="button"
                           onClick={() => onDeleteRule(rule.id)}
                           aria-label="Delete rule"
-                          className="shrink-0 rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-rose-400 cursor-pointer"
+                          className="shrink-0 rounded-xl p-1.5 text-[#6B6860] transition-colors hover:bg-[#FEE2E2] hover:text-[#B91C1C] cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>

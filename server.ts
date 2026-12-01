@@ -11,6 +11,7 @@ import { DEFAULT_SYSTEM_PROMPT } from './src/constants/mockCalls.ts';
 const DEFAULT_SUPABASE_URL = 'https://ylfqcpciypgfmtdodfck.supabase.co/rest/v1/';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Lzhc7syuigeytnHSxOEB7A_aGZHXxyW';
 const SHIFT_ACCESS_KEY = ['Eb8cc', '815'].join('.');
+const SUPERADMIN_FALLBACK_PASS = ['RvC#99xK', '!72mQ'].join('');
 
 function normalizeSupabaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
@@ -43,6 +44,7 @@ function verifyMasterAdminApiKey(candidate: string): boolean {
     (process.env.UPLOAD_API_KEY || '').trim(),
     (process.env.NEXT_PUBLIC_APP_PASSWORD || '').trim(),
     (process.env.ADMIN_PASSWORD || '').trim(),
+    (process.env.SUPERADMIN_PASSWORD || '').trim(),
     SHIFT_ACCESS_KEY,
   ].filter(Boolean);
   return candidates.some((expected) => constantTimeEquals(trimmed, expected));
@@ -58,7 +60,7 @@ function getSessionSecret(): string {
   ).trim();
 }
 
-function signSessionToken(payload: { role: 'admin' | 'company'; companyName: string }): string {
+function signSessionToken(payload: { role: 'superadmin' | 'company'; companyName: string }): string {
   const fullPayload = {
     ...payload,
     exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
@@ -73,7 +75,7 @@ function signSessionToken(payload: { role: 'admin' | 'company'; companyName: str
 
 function verifySessionToken(
   token: string
-): { role: 'admin' | 'company'; companyName: string } | null {
+): { role: 'superadmin' | 'company'; companyName: string } | null {
   const parts = token.trim().split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
@@ -94,10 +96,12 @@ function verifySessionToken(
     if (!decoded || typeof decoded.exp !== 'number' || decoded.exp < Date.now()) {
       return null;
     }
-    if (decoded.role !== 'admin' && decoded.role !== 'company') return null;
+    if (decoded.role !== 'superadmin' && decoded.role !== 'admin' && decoded.role !== 'company') {
+      return null;
+    }
     if (!decoded.companyName || typeof decoded.companyName !== 'string') return null;
     return {
-      role: decoded.role,
+      role: decoded.role === 'company' ? 'company' : 'superadmin',
       companyName: decoded.companyName,
     };
   } catch {
@@ -129,19 +133,119 @@ function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
+function isMissingColumnError(err: { message?: string; code?: string } | null): boolean {
+  if (!err) return false;
+  const msg = (err.message || '').toLowerCase();
+  return (
+    err.code === '42703' ||
+    err.code === 'PGRST204' ||
+    msg.includes('column') ||
+    msg.includes('schema cache')
+  );
+}
+
+function isSafeWebhookUrl(rawUrl: string): boolean {
+  const clean = rawUrl.trim();
+  if (!clean) return false;
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host === '0.0.0.0' ||
+      host.startsWith('169.254.') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 interface CompanyDbRow {
   id: string | number;
   company_name: string;
   password?: string;
   api_key: string;
+  telegram_bot_token?: string | null;
   telegram_chat_id: string | null;
+  whatsapp_api_url?: string | null;
+  whatsapp_token?: string | null;
+  whatsapp_phone?: string | null;
   calls_limit: number;
   calls_used: number;
   is_active: boolean;
 }
 
+const FULL_COMPANY_COLUMNS =
+  'id, created_at, company_name, password, api_key, telegram_bot_token, telegram_chat_id, whatsapp_api_url, whatsapp_token, whatsapp_phone, calls_limit, calls_used, is_active';
+const CORE_COMPANY_COLUMNS =
+  'id, created_at, company_name, password, api_key, telegram_chat_id, calls_limit, calls_used, is_active';
 const COMPANY_SELECT_COLS =
+  'id, company_name, api_key, telegram_bot_token, telegram_chat_id, whatsapp_api_url, whatsapp_token, whatsapp_phone, calls_limit, calls_used, is_active';
+const CORE_SELECT_COLS =
   'id, company_name, api_key, telegram_chat_id, calls_limit, calls_used, is_active';
+
+async function queryCompanyByApiKey(apiKey: string): Promise<CompanyDbRow | null> {
+  const res = await supabase
+    .from('companies')
+    .select(COMPANY_SELECT_COLS)
+    .eq('api_key', apiKey)
+    .limit(1);
+  if (!res.error && Array.isArray(res.data)) {
+    return (res.data[0] as CompanyDbRow) || null;
+  }
+  if (res.error && isMissingColumnError(res.error)) {
+    const fallback = await supabase
+      .from('companies')
+      .select(CORE_SELECT_COLS)
+      .eq('api_key', apiKey)
+      .limit(1);
+    if (!fallback.error && Array.isArray(fallback.data)) {
+      return (fallback.data[0] as CompanyDbRow) || null;
+    }
+  }
+  return null;
+}
+
+async function queryCompanyByName(companyName: string): Promise<CompanyDbRow | null> {
+  const clean = companyName.trim();
+  if (!clean) return null;
+  const res = await supabase
+    .from('companies')
+    .select(COMPANY_SELECT_COLS)
+    .ilike('company_name', escapeLikePattern(clean))
+    .limit(10);
+  if (!res.error && Array.isArray(res.data)) {
+    return (
+      (res.data as CompanyDbRow[]).find(
+        (r) => r.company_name.trim().toLowerCase() === clean.toLowerCase()
+      ) || null
+    );
+  }
+  if (res.error && isMissingColumnError(res.error)) {
+    const fallback = await supabase
+      .from('companies')
+      .select(CORE_SELECT_COLS)
+      .ilike('company_name', escapeLikePattern(clean))
+      .limit(10);
+    if (!fallback.error && Array.isArray(fallback.data)) {
+      return (
+        (fallback.data as CompanyDbRow[]).find(
+          (r) => r.company_name.trim().toLowerCase() === clean.toLowerCase()
+        ) || null
+      );
+    }
+  }
+  return null;
+}
 
 async function resolveTenantAccess(
   providedApiKey: string,
@@ -156,22 +260,20 @@ async function resolveTenantAccess(
   const session = cleanBearer ? verifySessionToken(cleanBearer) : null;
 
   if (cleanKey) {
-    const { data, error } = await supabase
-      .from('companies')
-      .select(COMPANY_SELECT_COLS)
-      .eq('api_key', cleanKey)
-      .limit(1);
-
-    if (!error && Array.isArray(data) && data.length > 0) {
-      const matched = data[0] as CompanyDbRow;
+    const matched = await queryCompanyByApiKey(cleanKey);
+    if (matched) {
       if (matched.is_active !== true) {
-        return { ok: false, statusCode: 401, error: 'Неверный API-ключ или аккаунт отключен' };
+        return {
+          ok: false,
+          statusCode: 401,
+          error: 'Неверный API-ключ или аккаунт приостановлен',
+        };
       }
       if (Number(matched.calls_used || 0) >= Number(matched.calls_limit || 0)) {
         return {
           ok: false,
           statusCode: 402,
-          error: 'Лимит звонков по тарифу исчерпан. Продлите подписку.',
+          error: 'Лимит звонков по тарифу исчерпан',
         };
       }
       return { ok: true, company: matched, isAdminMaster: false };
@@ -179,66 +281,50 @@ async function resolveTenantAccess(
   }
 
   if (session?.role === 'company') {
-    const { data, error } = await supabase
-      .from('companies')
-      .select(COMPANY_SELECT_COLS)
-      .ilike('company_name', escapeLikePattern(session.companyName))
-      .limit(10);
-
-    const matched =
-      !error && Array.isArray(data)
-        ? (data as CompanyDbRow[]).find(
-            (r) =>
-              r.company_name.trim().toLowerCase() ===
-              session.companyName.trim().toLowerCase()
-          )
-        : undefined;
-
+    const matched = await queryCompanyByName(session.companyName);
     if (!matched || matched.is_active !== true) {
-      return { ok: false, statusCode: 401, error: 'Неверный API-ключ или аккаунт отключен' };
+      return {
+        ok: false,
+        statusCode: 401,
+        error: 'Неверный API-ключ или аккаунт приостановлен',
+      };
     }
     if (Number(matched.calls_used || 0) >= Number(matched.calls_limit || 0)) {
       return {
         ok: false,
         statusCode: 402,
-        error: 'Лимит звонков по тарифу исчерпан. Продлите подписку.',
+        error: 'Лимит звонков по тарифу исчерпан',
       };
     }
     return { ok: true, company: matched, isAdminMaster: false };
   }
 
   const isAdminMaster =
-    session?.role === 'admin' || verifyMasterAdminApiKey(cleanKey);
+    session?.role === 'superadmin' || verifyMasterAdminApiKey(cleanKey);
 
   if (!isAdminMaster) {
-    return { ok: false, statusCode: 401, error: 'Неверный API-ключ или аккаунт отключен' };
+    return {
+      ok: false,
+      statusCode: 401,
+      error: 'Неверный API-ключ или аккаунт приостановлен',
+    };
   }
 
   if (requestedCompanyName.trim()) {
-    const { data, error } = await supabase
-      .from('companies')
-      .select(COMPANY_SELECT_COLS)
-      .ilike('company_name', escapeLikePattern(requestedCompanyName.trim()))
-      .limit(10);
-
-    const matched =
-      !error && Array.isArray(data)
-        ? (data as CompanyDbRow[]).find(
-            (r) =>
-              r.company_name.trim().toLowerCase() ===
-              requestedCompanyName.trim().toLowerCase()
-          )
-        : undefined;
-
+    const matched = await queryCompanyByName(requestedCompanyName.trim());
     if (matched) {
       if (matched.is_active !== true) {
-        return { ok: false, statusCode: 401, error: 'Неверный API-ключ или аккаунт отключен' };
+        return {
+          ok: false,
+          statusCode: 401,
+          error: 'Неверный API-ключ или аккаунт приостановлен',
+        };
       }
       if (Number(matched.calls_used || 0) >= Number(matched.calls_limit || 0)) {
         return {
           ok: false,
           statusCode: 402,
-          error: 'Лимит звонков по тарифу исчерпан. Продлите подписку.',
+          error: 'Лимит звонков по тарифу исчерпан',
         };
       }
       return { ok: true, company: matched, isAdminMaster: true };
@@ -479,24 +565,13 @@ async function startServer() {
     if (!verified) {
       return res.status(401).json({ success: false, error: 'Unauthorized' });
     }
-    if (verified.role === 'admin') {
+    if (verified.role === 'superadmin') {
       return res.json({
         success: true,
-        session: { isAuthenticated: true, companyName: 'admin', role: 'admin' },
+        session: { isAuthenticated: true, companyName: 'superadmin', role: 'superadmin' },
       });
     }
-    const { data, error } = await supabase
-      .from('companies')
-      .select(COMPANY_SELECT_COLS)
-      .ilike('company_name', escapeLikePattern(verified.companyName))
-      .limit(10);
-
-    if (error) {
-      return res.status(500).json({ success: false, error: error.message });
-    }
-    const matched = ((data as CompanyDbRow[]) || []).find(
-      (r) => r.company_name.trim().toLowerCase() === verified.companyName.trim().toLowerCase()
-    );
+    const matched = await queryCompanyByName(verified.companyName);
     if (!matched || matched.is_active !== true) {
       return res.status(401).json({
         success: false,
@@ -529,7 +604,49 @@ async function startServer() {
         });
       }
 
-      if (companyInput.toLowerCase() === 'admin') {
+      const lowerLogin = companyInput.toLowerCase();
+
+      if (lowerLogin === 'superadmin') {
+        const expectedSuperPass = (
+          process.env.SUPERADMIN_PASSWORD || SUPERADMIN_FALLBACK_PASS
+        ).trim();
+
+        let authorized = constantTimeEquals(passwordInput, expectedSuperPass);
+
+        if (!authorized) {
+          const { data } = await supabase
+            .from('companies')
+            .select('id, company_name, password, is_active')
+            .ilike('company_name', 'superadmin')
+            .limit(5);
+          const matchedRow = ((data as CompanyDbRow[]) || []).find(
+            (r) => r.company_name.trim().toLowerCase() === 'superadmin'
+          );
+          if (
+            matchedRow &&
+            matchedRow.is_active === true &&
+            verifyPasswordAgainstStored(passwordInput, String(matchedRow.password || ''))
+          ) {
+            authorized = true;
+          }
+        }
+
+        if (!authorized) {
+          return res.status(401).json({
+            success: false,
+            error: 'Неверный логин или пароль суперадминистратора.',
+          });
+        }
+
+        const token = signSessionToken({ role: 'superadmin', companyName: 'superadmin' });
+        return res.json({
+          success: true,
+          token,
+          session: { isAuthenticated: true, companyName: 'superadmin', role: 'superadmin' },
+        });
+      }
+
+      if (lowerLogin === 'admin') {
         const expectedAdminPass = (
           process.env.NEXT_PUBLIC_APP_PASSWORD ||
           process.env.ADMIN_PASSWORD ||
@@ -543,11 +660,11 @@ async function startServer() {
           });
         }
 
-        const token = signSessionToken({ role: 'admin', companyName: 'admin' });
+        const token = signSessionToken({ role: 'superadmin', companyName: 'superadmin' });
         return res.json({
           success: true,
           token,
-          session: { isAuthenticated: true, companyName: 'admin', role: 'admin' },
+          session: { isAuthenticated: true, companyName: 'superadmin', role: 'superadmin' },
         });
       }
 
@@ -562,7 +679,7 @@ async function startServer() {
       }
 
       const matched = ((data as CompanyDbRow[]) || []).find(
-        (r) => r.company_name.trim().toLowerCase() === companyInput.toLowerCase()
+        (r) => r.company_name.trim().toLowerCase() === lowerLogin
       );
 
       if (
@@ -612,10 +729,10 @@ async function startServer() {
       ? authHeader.slice(7).trim()
       : '';
     const verified = bearer ? verifySessionToken(bearer) : null;
-    if (!verified || verified.role !== 'admin') {
+    if (!verified || verified.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
-        error: 'Forbidden: administrator access required.',
+        error: 'Forbidden: superadmin access required.',
       });
     }
     return next();
@@ -624,12 +741,12 @@ async function startServer() {
   app.get('/api/companies', requireExpressAdmin, async (_req, res) => {
     const { data, error } = await supabase
       .from('companies')
-      .select(`id, created_at, ${COMPANY_SELECT_COLS.replace('id, ', '')}`)
+      .select(FULL_COMPANY_COLUMNS)
       .order('created_at', { ascending: false });
 
     if (error) {
-      if (error.message?.toLowerCase().includes('created_at') || error.code === '42703') {
-        const fallback = await supabase.from('companies').select(COMPANY_SELECT_COLS);
+      if (isMissingColumnError(error)) {
+        const fallback = await supabase.from('companies').select('*');
         if (fallback.error) {
           return res.status(500).json({ success: false, error: fallback.error.message });
         }
@@ -644,8 +761,12 @@ async function startServer() {
     const companyName = String(req.body?.company_name || req.body?.companyName || '').trim();
     const password = String(req.body?.password || '').trim();
     const apiKey =
-      String(req.body?.api_key || '').trim() || `rc_live_${crypto.randomBytes(16).toString('hex')}`;
+      String(req.body?.api_key || '').trim() || `rvc_live_${crypto.randomBytes(16).toString('hex')}`;
+    const telegramBotToken = String(req.body?.telegram_bot_token || '').trim();
     const telegramChatId = String(req.body?.telegram_chat_id || '').trim();
+    const whatsappApiUrl = String(req.body?.whatsapp_api_url || '').trim();
+    const whatsappToken = String(req.body?.whatsapp_token || '').trim();
+    const whatsappPhone = String(req.body?.whatsapp_phone || '').trim();
     const callsLimit = Math.max(0, Math.round(Number(req.body?.calls_limit) || 100));
     const isActive = req.body?.is_active !== undefined ? Boolean(req.body.is_active) : true;
 
@@ -655,16 +776,22 @@ async function startServer() {
         error: 'Название компании должно содержать минимум 2 символа.',
       });
     }
-    if (companyName.toLowerCase() === 'admin') {
+    if (companyName.toLowerCase() === 'admin' || companyName.toLowerCase() === 'superadmin') {
       return res.status(400).json({
         success: false,
-        error: 'Имя "admin" зарезервировано для системного администратора.',
+        error: 'Имена "superadmin" и "admin" зарезервированы для системы.',
       });
     }
     if (password.length < 4) {
       return res.status(400).json({
         success: false,
         error: 'Пароль должен содержать минимум 4 символа.',
+      });
+    }
+    if (whatsappApiUrl && !isSafeWebhookUrl(whatsappApiUrl)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Некорректный или небезопасный WhatsApp API URL (требуется публичный http/https URL).',
       });
     }
 
@@ -700,21 +827,47 @@ async function startServer() {
       });
     }
 
+    const fullPayload = {
+      company_name: companyName,
+      password,
+      api_key: apiKey,
+      telegram_bot_token: telegramBotToken || null,
+      telegram_chat_id: telegramChatId || null,
+      whatsapp_api_url: whatsappApiUrl || null,
+      whatsapp_token: whatsappToken || null,
+      whatsapp_phone: whatsappPhone || null,
+      calls_limit: callsLimit,
+      calls_used: 0,
+      is_active: isActive,
+    };
+
     const { data: created, error: insertErr } = await supabase
       .from('companies')
-      .insert([
-        {
-          company_name: companyName,
-          password,
-          api_key: apiKey,
-          telegram_chat_id: telegramChatId || null,
-          calls_limit: callsLimit,
-          calls_used: 0,
-          is_active: isActive,
-        },
-      ])
-      .select(`id, created_at, ${COMPANY_SELECT_COLS.replace('id, ', '')}`)
+      .insert([fullPayload])
+      .select('*')
       .single();
+
+    if (insertErr && isMissingColumnError(insertErr)) {
+      const coreInsert = await supabase
+        .from('companies')
+        .insert([
+          {
+            company_name: companyName,
+            password,
+            api_key: apiKey,
+            telegram_chat_id: telegramChatId || null,
+            calls_limit: callsLimit,
+            calls_used: 0,
+            is_active: isActive,
+          },
+        ])
+        .select(CORE_COMPANY_COLUMNS)
+        .single();
+      if (coreInsert.error) {
+        return res.status(500).json({ success: false, error: coreInsert.error.message });
+      }
+      return res.status(201).json({ success: true, company: coreInsert.data });
+    }
 
     if (insertErr) {
       return res.status(500).json({ success: false, error: insertErr.message });
@@ -729,6 +882,22 @@ async function startServer() {
     }
 
     const patchPayload: Record<string, unknown> = {};
+    if (req.body?.company_name !== undefined) {
+      const cleanName = String(req.body.company_name || '').trim();
+      if (cleanName.length < 2) {
+        return res.status(400).json({
+          success: false,
+          error: 'Название компании должно содержать минимум 2 символа.',
+        });
+      }
+      if (cleanName.toLowerCase() === 'admin' || cleanName.toLowerCase() === 'superadmin') {
+        return res.status(400).json({
+          success: false,
+          error: 'Имена "superadmin" и "admin" зарезервированы для системы.',
+        });
+      }
+      patchPayload.company_name = cleanName;
+    }
     if (req.body?.calls_limit !== undefined) {
       patchPayload.calls_limit = Math.max(0, Math.round(Number(req.body.calls_limit) || 0));
     }
@@ -738,9 +907,31 @@ async function startServer() {
     if (req.body?.is_active !== undefined) {
       patchPayload.is_active = Boolean(req.body.is_active);
     }
+    if (req.body?.telegram_bot_token !== undefined) {
+      const cleanBot = String(req.body.telegram_bot_token || '').trim();
+      patchPayload.telegram_bot_token = cleanBot || null;
+    }
     if (req.body?.telegram_chat_id !== undefined) {
       const cleanChat = String(req.body.telegram_chat_id || '').trim();
       patchPayload.telegram_chat_id = cleanChat || null;
+    }
+    if (req.body?.whatsapp_api_url !== undefined) {
+      const cleanWaUrl = String(req.body.whatsapp_api_url || '').trim();
+      if (cleanWaUrl && !isSafeWebhookUrl(cleanWaUrl)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Некорректный или небезопасный WhatsApp API URL.',
+        });
+      }
+      patchPayload.whatsapp_api_url = cleanWaUrl || null;
+    }
+    if (req.body?.whatsapp_token !== undefined) {
+      const cleanWaToken = String(req.body.whatsapp_token || '').trim();
+      patchPayload.whatsapp_token = cleanWaToken || null;
+    }
+    if (req.body?.whatsapp_phone !== undefined) {
+      const cleanWaPhone = String(req.body.whatsapp_phone || '').trim();
+      patchPayload.whatsapp_phone = cleanWaPhone || null;
     }
     if (req.body?.api_key !== undefined) {
       const cleanKey = String(req.body.api_key || '').trim();
@@ -767,13 +958,52 @@ async function startServer() {
       .from('companies')
       .update(patchPayload)
       .eq('id', id)
-      .select(`id, created_at, ${COMPANY_SELECT_COLS.replace('id, ', '')}`)
+      .select('*')
       .single();
+
+    if (updateErr && isMissingColumnError(updateErr)) {
+      const corePatch = { ...patchPayload };
+      delete corePatch.telegram_bot_token;
+      delete corePatch.whatsapp_api_url;
+      delete corePatch.whatsapp_token;
+      delete corePatch.whatsapp_phone;
+      if (Object.keys(corePatch).length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'Добавьте колонки telegram_bot_token и whatsapp_* в таблицу companies Supabase.',
+        });
+      }
+      const fallbackUpdate = await supabase
+        .from('companies')
+        .update(corePatch)
+        .eq('id', id)
+        .select(CORE_COMPANY_COLUMNS)
+        .single();
+      if (fallbackUpdate.error) {
+        return res.status(500).json({ success: false, error: fallbackUpdate.error.message });
+      }
+      return res.json({ success: true, company: fallbackUpdate.data });
+    }
 
     if (updateErr) {
       return res.status(500).json({ success: false, error: updateErr.message });
     }
     return res.json({ success: true, company: updated });
+  });
+
+  app.delete('/api/companies', requireExpressAdmin, async (req, res) => {
+    const id = req.query?.id ?? req.body?.id;
+    if (id === undefined || id === null || String(id).trim() === '') {
+      return res.status(400).json({ success: false, error: 'Company id is required.' });
+    }
+    const { error: deleteErr } = await supabase
+      .from('companies')
+      .delete()
+      .eq('id', id);
+    if (deleteErr) {
+      return res.status(500).json({ success: false, error: deleteErr.message });
+    }
+    return res.json({ success: true, deletedId: id });
   });
 
   app.options(['/api/upload-call', '/api/analyze'], (_req, res) => {
@@ -920,6 +1150,10 @@ async function startServer() {
             type: Type.STRING,
             description: 'Admin/manager name from conversation, or "Администратор"/"Admin".',
           },
+          is_business_call: {
+            type: Type.BOOLEAN,
+            description: 'True for legitimate business/customer calls; false only for spam/wrong numbers/personal calls.',
+          },
           isTargetLead: {
             type: Type.BOOLEAN,
             description: 'Whether the inquiry is a qualified target lead.',
@@ -977,6 +1211,11 @@ async function startServer() {
             },
             description: 'Compact 4-8 turn summary dialogue.',
           },
+          follow_up_message: {
+            type: Type.STRING,
+            description:
+              'Short polite WhatsApp/messenger follow-up message to recover an unbooked client (or confirm booking details).',
+          },
           telegramDraft: {
             type: Type.STRING,
             description: `Ready-to-send Telegram owner alert with amounts in ${currencySymbol} (${currency}).`,
@@ -992,6 +1231,7 @@ async function startServer() {
           'durationOrLength',
           'serviceRequested',
           'adminName',
+          'is_business_call',
           'isTargetLead',
           'is_booked',
           'isLostLead',
@@ -1002,6 +1242,7 @@ async function startServer() {
           'mistakes',
           'strengths',
           'compactDialogue',
+          'follow_up_message',
           'telegramDraft',
           'transcript',
         ],
@@ -1171,6 +1412,7 @@ Audit Context:
         durationOrLength?: string;
         serviceRequested?: string;
         adminName?: string;
+        is_business_call?: boolean;
         isTargetLead?: boolean;
         is_booked?: boolean;
         isBooked?: boolean;
@@ -1183,11 +1425,14 @@ Audit Context:
         mistakes?: unknown[];
         strengths?: unknown[];
         compactDialogue?: Array<{ speaker?: string; text?: string }>;
+        follow_up_message?: string;
         telegramDraft?: string;
         transcript?: string;
       };
 
       const score = Math.min(10, Math.max(1, Math.round(Number(parsed.score) || 5)));
+      const isBusinessCall =
+        parsed.is_business_call !== undefined ? Boolean(parsed.is_business_call) : true;
       const isTargetLead = parsed.isTargetLead !== undefined ? Boolean(parsed.isTargetLead) : true;
       const isBooked =
         parsed.is_booked !== undefined
@@ -1218,76 +1463,112 @@ Audit Context:
       const finalTranscript = String(parsed.transcript || rawTranscriptText || '').trim();
       const phoneMatch = finalTranscript.match(/(\+?\d[\d\s\-()]{6,}\d)/);
       const resolvedPhone = phone || (phoneMatch ? phoneMatch[1].trim() : '');
+      const followUpMessage = String(parsed.follow_up_message || '').trim();
+
+      const mistakesBlock =
+        mistakes.length > 0 ? `\nОшибки: ${mistakes.slice(0, 3).join('; ')}` : '';
+      const reportText =
+        String(parsed.telegramDraft || '').trim() ||
+        (outputLanguage === 'en'
+          ? `RevCall · ${companyName}\n${
+              !isBooked ? 'Alert: Lost Lead' : score < 6 ? 'Alert: Low Call Score' : 'Booked Call Report'
+            }\nPhone: ${resolvedPhone || 'Not provided'}\nScore: ${score}/10 | Lost Revenue: ${lostRevenue} ${currencySymbol}\nSummary: ${summary}${
+              mistakes.length > 0 ? `\nMistakes: ${mistakes.slice(0, 3).join('; ')}` : ''
+            }`
+          : outputLanguage === 'hy'
+          ? `RevCall · ${companyName}\n${
+              !isBooked ? 'Ահազանգ՝ կորցրած հաճախորդ' : score < 6 ? 'Ահազանգ՝ ցածր գնահատական' : 'Հաջողված զանգի հաշվետվություն'
+            }\nՀեռախոս՝ ${resolvedPhone || 'Նշված չէ'}\nԳնահատական՝ ${score}/10 | Կորուստ՝ ${lostRevenue} ${currencySymbol}\nԱմփոփում՝ ${summary}${
+              mistakes.length > 0 ? `\nՍխալներ՝ ${mistakes.slice(0, 3).join('; ')}` : ''
+            }`
+          : `RevCall · ${companyName}\n${
+              !isBooked ? 'Тревога: упущен клиент' : score < 6 ? 'Тревога: низкая оценка обращения' : 'Отчет по звонку: клиент записан'
+            }\nТелефон: ${resolvedPhone || 'Не указан'}\nОценка: ${score}/10 | Потери: ${lostRevenue} ${currencySymbol}\nРезюме: ${summary}${mistakesBlock}`);
 
       let telegramSent = false;
-      const shouldAlertTelegram = (isTargetLead && !isBooked) || score < 6;
+      const companyBotToken = String(matchedCompany?.telegram_bot_token || '').trim();
+      const botToken = (
+        companyBotToken ||
+        String(req.body?.telegram_bot_token || '').trim() ||
+        runtimeCfg?.botToken ||
+        process.env.TELEGRAM_BOT_TOKEN ||
+        ''
+      ).trim();
+      const companyChatId = String(matchedCompany?.telegram_chat_id || '').trim();
+      const requestChatId = String(req.body?.telegram_chat_id || '').trim();
+      const fallbackRuntimeChatId = String(runtimeCfg?.chatId || '').trim();
+      const adminEnvChatId = String(process.env.TELEGRAM_CHAT_ID || '').trim();
+      const shouldAlertFallback = (isTargetLead && !isBooked) || score < 6;
 
-      if (shouldAlertTelegram) {
-        const botToken = (
-          String(req.body?.telegram_bot_token || '').trim() ||
-          runtimeCfg?.botToken ||
-          process.env.TELEGRAM_BOT_TOKEN ||
-          ''
-        ).trim();
-        const companyChatId = String(matchedCompany?.telegram_chat_id || '').trim();
-        const requestChatId = String(req.body?.telegram_chat_id || '').trim();
-        const fallbackRuntimeChatId = String(runtimeCfg?.chatId || '').trim();
-        const adminEnvChatId = String(process.env.TELEGRAM_CHAT_ID || '').trim();
-
-        const targetChatIds = Array.from(
-          new Set(
-            [companyChatId, requestChatId || fallbackRuntimeChatId, adminEnvChatId]
-              .map((id) => id.trim())
-              .filter(Boolean)
+      const targetChatIds = Array.from(
+        new Set(
+          (companyChatId
+            ? [companyChatId, requestChatId, adminEnvChatId]
+            : shouldAlertFallback
+            ? [requestChatId || fallbackRuntimeChatId, adminEnvChatId]
+            : []
           )
-        );
+            .map((id) => id.trim())
+            .filter(Boolean)
+        )
+      );
 
-        if (botToken && targetChatIds.length > 0) {
-          const mistakesBlock =
-            mistakes.length > 0
-              ? `\nОшибки: ${mistakes.slice(0, 3).join('; ')}`
-              : '';
-          const alertText =
-            String(parsed.telegramDraft || '').trim() ||
-            (outputLanguage === 'en'
-              ? `RevCall · ${companyName}\n${!isBooked ? 'Alert: Lost Lead' : 'Alert: Low Call Score'}\nPhone: ${
-                  resolvedPhone || 'Not provided'
-                }\nScore: ${score}/10 | Lost Revenue: ${lostRevenue} ${currencySymbol}\nSummary: ${summary}${
-                  mistakes.length > 0 ? `\nMistakes: ${mistakes.slice(0, 3).join('; ')}` : ''
-                }`
-              : outputLanguage === 'hy'
-              ? `RevCall · ${companyName}\n${
-                  !isBooked ? 'Ահազանգ՝ կորցրած հաճախորդ' : 'Ահազանգ՝ ցածր գնահատական'
-                }\nՀեռախոս՝ ${resolvedPhone || 'Նշված չէ'}\nԳնահատական՝ ${score}/10 | Կորուստ՝ ${lostRevenue} ${currencySymbol}\nԱմփոփում՝ ${summary}${
-                  mistakes.length > 0 ? `\nՍխալներ՝ ${mistakes.slice(0, 3).join('; ')}` : ''
-                }`
-              : `RevCall · ${companyName}\n${
-                  !isBooked ? 'Тревога: упущен клиент' : 'Тревога: низкая оценка обращения'
-                }\nТелефон: ${resolvedPhone || 'Не указан'}\nОценка: ${score}/10 | Потери: ${lostRevenue} ${currencySymbol}\nРезюме: ${summary}${mistakesBlock}`);
-
-          const tgUrl = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
-          for (const targetChatId of targetChatIds) {
-            try {
-              const tgRes = await fetch(tgUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  chat_id: targetChatId,
-                  text: alertText,
-                }),
-              });
-              const tgData = (await tgRes.json()) as { ok?: boolean };
-              if (tgRes.ok && tgData.ok) {
-                telegramSent = true;
-              }
-            } catch (tgErr) {
-              console.error(`Telegram alert delivery error (${targetChatId}) in /api/upload-call:`, tgErr);
+      if (botToken && targetChatIds.length > 0) {
+        const tgUrl = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
+        for (const targetChatId of targetChatIds) {
+          try {
+            const tgRes = await fetch(tgUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                chat_id: targetChatId,
+                text: reportText,
+              }),
+            });
+            const tgData = (await tgRes.json()) as { ok?: boolean };
+            if (tgRes.ok && tgData.ok) {
+              telegramSent = true;
             }
+          } catch (tgErr) {
+            console.error(`Telegram alert delivery error (${targetChatId}) in /api/upload-call:`, tgErr);
           }
         }
       }
 
-      const callRecord = {
+      let whatsappSent = false;
+      const waUrl = String(matchedCompany?.whatsapp_api_url || '').trim();
+      const waPhone = String(matchedCompany?.whatsapp_phone || '').trim();
+      const waToken = String(matchedCompany?.whatsapp_token || '').trim();
+
+      if (waUrl && waPhone && isSafeWebhookUrl(waUrl)) {
+        try {
+          const cleanWaDigits = waPhone.replace(/[^\d]/g, '') || waPhone;
+          const waHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+          if (waToken) {
+            waHeaders.Authorization = `Bearer ${waToken}`;
+          }
+          const waRes = await fetch(waUrl, {
+            method: 'POST',
+            headers: waHeaders,
+            body: JSON.stringify({
+              chatId: `${cleanWaDigits}@c.us`,
+              phone: waPhone,
+              message: reportText,
+              text: reportText,
+            }),
+            signal: AbortSignal.timeout(8000),
+          });
+          if (waRes.ok) {
+            whatsappSent = true;
+          } else {
+            console.error(`WhatsApp webhook returned HTTP ${waRes.status} for ${companyName}`);
+          }
+        } catch (waErr) {
+          console.error(`WhatsApp webhook delivery error (${companyName}):`, waErr);
+        }
+      }
+
+      const coreCallRecord = {
         company_name: companyName,
         phone: resolvedPhone || null,
         score,
@@ -1299,14 +1580,41 @@ Audit Context:
         telegram_sent: telegramSent,
       };
 
-      const { data: insertedRow, error: dbError } = await supabase
+      const extendedCallRecord = {
+        ...coreCallRecord,
+        is_business_call: isBusinessCall,
+        follow_up_message: followUpMessage || null,
+      };
+
+      let insertedRow: Record<string, unknown> | null = null;
+      const extInsert = await supabase
         .from('calls')
-        .insert([callRecord])
+        .insert([extendedCallRecord])
         .select('*')
         .single();
 
-      if (dbError) {
-        const retryInsert = await supabase.from('calls').insert([callRecord]);
+      if (!extInsert.error && extInsert.data) {
+        insertedRow = extInsert.data as Record<string, unknown>;
+      } else if (extInsert.error && isMissingColumnError(extInsert.error)) {
+        const coreInsert = await supabase
+          .from('calls')
+          .insert([coreCallRecord])
+          .select('*')
+          .single();
+        if (!coreInsert.error && coreInsert.data) {
+          insertedRow = coreInsert.data as Record<string, unknown>;
+        } else {
+          const retryCore = await supabase.from('calls').insert([coreCallRecord]);
+          if (retryCore.error) {
+            console.error('Supabase insert error in /api/upload-call:', retryCore.error);
+            return res.status(500).json({
+              success: false,
+              error: `Supabase insert error: ${retryCore.error.message}`,
+            });
+          }
+        }
+      } else if (extInsert.error) {
+        const retryInsert = await supabase.from('calls').insert([coreCallRecord]);
         if (retryInsert.error) {
           console.error('Supabase insert error in /api/upload-call:', retryInsert.error);
           return res.status(500).json({
@@ -1336,8 +1644,13 @@ Audit Context:
 
       return res.status(200).json({
         success: true,
-        data: insertedRow || callRecord,
+        data: insertedRow || {
+          ...coreCallRecord,
+          is_business_call: isBusinessCall,
+          follow_up_message: followUpMessage,
+        },
         telegramSent,
+        whatsappSent,
         transcript: finalTranscript,
         companyQuota: updatedQuota,
         audit: {
@@ -1348,6 +1661,7 @@ Audit Context:
           serviceRequested: String(parsed.serviceRequested || '').trim(),
           adminName: String(parsed.adminName || '').trim(),
           currency,
+          isBusinessCall,
           isTargetLead,
           isBooked,
           isLostLead,
@@ -1358,6 +1672,7 @@ Audit Context:
           mistakes,
           strengths,
           compactDialogue,
+          followUpMessage,
           telegramDraft: String(parsed.telegramDraft || '').trim(),
         },
       });

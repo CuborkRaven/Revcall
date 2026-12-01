@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 const DEFAULT_SUPABASE_URL = 'https://ylfqcpciypgfmtdodfck.supabase.co/rest/v1/';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Lzhc7syuigeytnHSxOEB7A_aGZHXxyW';
 const SHIFT_ACCESS_KEY = ['Eb8cc', '815'].join('.');
+const SUPERADMIN_FALLBACK_PASS = ['RvC#99xK', '!72mQ'].join('');
 
 function normalizeSupabaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
@@ -76,7 +77,10 @@ function getSessionSecret(): string {
   ).trim();
 }
 
-function signSessionToken(payload: { role: 'admin' | 'company'; companyName: string }): string {
+function signSessionToken(payload: {
+  role: 'superadmin' | 'company';
+  companyName: string;
+}): string {
   const fullPayload = {
     ...payload,
     exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
@@ -91,7 +95,7 @@ function signSessionToken(payload: { role: 'admin' | 'company'; companyName: str
 
 function verifySessionToken(
   token: string
-): { role: 'admin' | 'company'; companyName: string } | null {
+): { role: 'superadmin' | 'company'; companyName: string } | null {
   const parts = token.trim().split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
@@ -113,10 +117,16 @@ function verifySessionToken(
     if (!decoded || typeof decoded.exp !== 'number' || decoded.exp < Date.now()) {
       return null;
     }
-    if (decoded.role !== 'admin' && decoded.role !== 'company') return null;
+    if (
+      decoded.role !== 'superadmin' &&
+      decoded.role !== 'admin' &&
+      decoded.role !== 'company'
+    ) {
+      return null;
+    }
     if (!decoded.companyName || typeof decoded.companyName !== 'string') return null;
     return {
-      role: decoded.role,
+      role: decoded.role === 'company' ? 'company' : 'superadmin',
       companyName: decoded.companyName,
     };
   } catch {
@@ -204,13 +214,13 @@ export default async function handler(
       return;
     }
 
-    if (verified.role === 'admin') {
+    if (verified.role === 'superadmin') {
       sendJson(res, 200, {
         success: true,
         session: {
           isAuthenticated: true,
-          companyName: 'admin',
-          role: 'admin',
+          companyName: verified.companyName || 'superadmin',
+          role: 'superadmin',
         },
       });
       return;
@@ -272,7 +282,55 @@ export default async function handler(
       return;
     }
 
-    if (companyInput.toLowerCase() === 'admin') {
+    const lowerLogin = companyInput.toLowerCase();
+
+    if (lowerLogin === 'superadmin') {
+      const expectedSuperPass = (
+        process.env.SUPERADMIN_PASSWORD || SUPERADMIN_FALLBACK_PASS
+      ).trim();
+
+      let authorized = constantTimeEquals(passwordInput, expectedSuperPass);
+
+      if (!authorized) {
+        const { data } = await supabase
+          .from('companies')
+          .select('id, company_name, password, is_active')
+          .ilike('company_name', 'superadmin')
+          .limit(5);
+        const matchedRow = ((data as CompanyDbRow[]) || []).find(
+          (row) => row.company_name.trim().toLowerCase() === 'superadmin'
+        );
+        if (
+          matchedRow &&
+          matchedRow.is_active === true &&
+          verifyPasswordAgainstStored(passwordInput, String(matchedRow.password || ''))
+        ) {
+          authorized = true;
+        }
+      }
+
+      if (!authorized) {
+        sendJson(res, 401, {
+          success: false,
+          error: 'Неверный логин или пароль суперадминистратора.',
+        });
+        return;
+      }
+
+      const token = signSessionToken({ role: 'superadmin', companyName: 'superadmin' });
+      sendJson(res, 200, {
+        success: true,
+        token,
+        session: {
+          isAuthenticated: true,
+          companyName: 'superadmin',
+          role: 'superadmin',
+        },
+      });
+      return;
+    }
+
+    if (lowerLogin === 'admin') {
       const expectedAdminPass = (
         process.env.NEXT_PUBLIC_APP_PASSWORD ||
         process.env.ADMIN_PASSWORD ||
@@ -287,14 +345,14 @@ export default async function handler(
         return;
       }
 
-      const token = signSessionToken({ role: 'admin', companyName: 'admin' });
+      const token = signSessionToken({ role: 'superadmin', companyName: 'superadmin' });
       sendJson(res, 200, {
         success: true,
         token,
         session: {
           isAuthenticated: true,
-          companyName: 'admin',
-          role: 'admin',
+          companyName: 'superadmin',
+          role: 'superadmin',
         },
       });
       return;
@@ -315,7 +373,7 @@ export default async function handler(
     }
 
     const matched = ((data as CompanyDbRow[]) || []).find(
-      (row) => row.company_name.trim().toLowerCase() === companyInput.toLowerCase()
+      (row) => row.company_name.trim().toLowerCase() === lowerLogin
     );
 
     if (

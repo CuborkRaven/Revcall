@@ -90,30 +90,28 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/40 p-4 backdrop-blur-xs"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="daily-summary-title"
     >
       <div
-        className="glass-panel-elevated flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-3xl border border-[#E2DCD0] bg-[#FFFFFF]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-[#E2DCD0] px-6 py-4">
           <div>
-            <h3 id="daily-summary-title" className="text-base font-semibold text-white">
+            <h3 id="daily-summary-title" className="text-base font-semibold text-[#111111]">
               {t.title} — {companyName}
             </h3>
-            <p className="mt-0.5 text-xs text-zinc-400">
-              {t.subtitle}
-            </p>
+            <p className="mt-0.5 text-xs text-[#6B6860]">{t.subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white cursor-pointer"
+            className="rounded-xl p-2 text-[#6B6860] transition-colors hover:bg-[#FAF7F2] hover:text-[#111111] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -122,67 +120,79 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
         <div className="flex-1 overflow-y-auto p-6">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Loader2 className="h-7 w-7 animate-spin text-teal-400" />
-              <p className="mt-3 text-sm font-medium text-zinc-200">
+              <Loader2 className="h-7 w-7 animate-spin text-[#111111]" />
+              <p className="mt-3 text-sm font-medium text-[#111111]">
                 {t.loadingTitle}
               </p>
-              <p className="mt-1 text-xs text-zinc-400">
-                {t.loadingSub}
-              </p>
+              <p className="mt-1 text-xs text-[#6B6860]">{t.loadingSub}</p>
             </div>
           ) : error ? (
-            <div className="flex items-start gap-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 p-4 text-sm text-rose-200">
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+            <div className="flex items-start gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEE2E2] p-4 text-sm text-[#B91C1C]">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#B91C1C]" />
               <span>{error}</span>
             </div>
           ) : summary ? (
             <div className="space-y-6">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-lg border border-zinc-800 bg-[#0B0D10] p-3.5">
-                  <div className="text-[11px] text-zinc-400">{t.totalCalls}</div>
-                  <div className="mt-1 font-mono-tabular text-2xl font-semibold text-white">
+                <div className="rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-3.5">
+                  <div className="text-[11px] font-medium text-[#6B6860]">
+                    {t.totalCalls}
+                  </div>
+                  <div className="mt-1 font-mono-tabular text-2xl font-bold text-[#111111]">
                     {summary.totalCalls}
                   </div>
                 </div>
-                <div className="rounded-lg border border-rose-500/30 bg-[#151113] p-3.5">
-                  <div className="text-[11px] text-zinc-400">{t.lostLeads}</div>
-                  <div className="mt-1 font-mono-tabular text-2xl font-semibold text-rose-400">
+                <div className="rounded-2xl border border-[#FECACA] bg-[#FEE2E2]/55 p-3.5">
+                  <div className="text-[11px] font-medium text-[#B91C1C]">
+                    {t.lostLeads}
+                  </div>
+                  <div className="mt-1 font-mono-tabular text-2xl font-bold text-[#B91C1C]">
                     {summary.lostLeads}
                   </div>
                 </div>
-                <div className="rounded-lg border border-rose-500/30 bg-[#151113] p-3.5">
-                  <div className="text-[11px] text-zinc-400">{t.lostRevenue}</div>
-                  <div className="mt-1 font-mono-tabular text-xl font-semibold text-rose-400">
-                    {formatCurrencyAmount(summary.totalLostRevenue, language, summary.currency || defaultCurrency)}
+                <div className="rounded-2xl border border-[#FECACA] bg-[#FEE2E2]/55 p-3.5">
+                  <div className="text-[11px] font-medium text-[#B91C1C]">
+                    {t.lostRevenue}
+                  </div>
+                  <div className="mt-1 font-mono-tabular text-xl font-bold text-[#B91C1C]">
+                    {formatCurrencyAmount(
+                      summary.totalLostRevenue,
+                      language,
+                      summary.currency || defaultCurrency
+                    )}
                   </div>
                 </div>
-                <div className="rounded-lg border border-zinc-800 bg-[#0B0D10] p-3.5">
-                  <div className="text-[11px] text-zinc-400">{t.avgScore}</div>
-                  <div className="mt-1 font-mono-tabular text-2xl font-semibold text-teal-400">
+                <div className="rounded-2xl border border-[#BBF7D0] bg-[#DCFCE7]/55 p-3.5">
+                  <div className="text-[11px] font-medium text-[#15803D]">
+                    {t.avgScore}
+                  </div>
+                  <div className="mt-1 font-mono-tabular text-2xl font-bold text-[#15803D]">
                     {summary.averageScore} / 10
                   </div>
                 </div>
               </div>
 
               <div>
-                <h4 className="text-xs font-semibold text-zinc-400">{t.verdictTitle}</h4>
-                <p className="mt-2 rounded-xl border border-zinc-800 bg-[#0B0D10] p-4 text-sm leading-relaxed text-zinc-200">
+                <h4 className="text-xs font-semibold text-[#6B6860]">
+                  {t.verdictTitle}
+                </h4>
+                <p className="mt-2 rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-4 text-sm leading-relaxed text-[#111111]">
                   {summary.ownerVerdict}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div>
-                  <h4 className="text-xs font-semibold text-zinc-400">
+                  <h4 className="text-xs font-semibold text-[#6B6860]">
                     {t.topMistakesTitle}
                   </h4>
                   <ul className="mt-2.5 space-y-2">
                     {summary.topMistakes.map((m, i) => (
                       <li
                         key={i}
-                        className="flex items-start gap-2.5 rounded-lg border border-zinc-800 bg-[#0B0D10] px-3.5 py-2.5 text-xs leading-relaxed text-zinc-200"
+                        className="flex items-start gap-2.5 rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3.5 py-2.5 text-xs leading-relaxed text-[#111111]"
                       >
-                        <span className="font-mono-tabular font-semibold text-rose-400">
+                        <span className="font-mono-tabular font-semibold text-[#B91C1C]">
                           0{i + 1}.
                         </span>
                         <span>{m}</span>
@@ -192,16 +202,16 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
                 </div>
 
                 <div>
-                  <h4 className="text-xs font-semibold text-zinc-400">
+                  <h4 className="text-xs font-semibold text-[#6B6860]">
                     {t.actionPlanTitle}
                   </h4>
                   <ul className="mt-2.5 space-y-2">
                     {summary.actionPlan.map((step, i) => (
                       <li
                         key={i}
-                        className="flex items-start gap-2.5 rounded-lg border border-zinc-800 bg-[#0B0D10] px-3.5 py-2.5 text-xs leading-relaxed text-zinc-200"
+                        className="flex items-start gap-2.5 rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3.5 py-2.5 text-xs leading-relaxed text-[#111111]"
                       >
-                        <span className="font-mono-tabular font-semibold text-teal-400">
+                        <span className="font-mono-tabular font-semibold text-[#15803D]">
                           0{i + 1}.
                         </span>
                         <span>{step}</span>
@@ -213,18 +223,20 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
 
               <div>
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-semibold text-zinc-400">
+                  <h4 className="text-xs font-semibold text-[#6B6860]">
                     {t.tgTextTitle}
                   </h4>
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B6860] hover:text-[#111111] cursor-pointer"
                   >
                     {copied ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-teal-400" />
-                        <span>{TRANSLATIONS[language].drawer.copied}</span>
+                        <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                        <span className="text-[#15803D]">
+                          {TRANSLATIONS[language].drawer.copied}
+                        </span>
                       </>
                     ) : (
                       <>
@@ -234,23 +246,23 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
                     )}
                   </button>
                 </div>
-                <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-zinc-800 bg-[#0B0D10] p-4 font-sans text-xs leading-relaxed text-zinc-200">
+                <pre className="mt-2 whitespace-pre-wrap rounded-2xl border border-[#E2DCD0] bg-[#FAF7F2] p-4 font-sans text-xs leading-relaxed text-[#111111]">
                   {summary.telegramSummaryText}
                 </pre>
               </div>
 
               {tgSendState && (
                 <div
-                  className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-xs ${
+                  className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs ${
                     tgSendState.type === 'success'
-                      ? 'border-teal-400/35 bg-teal-400/10 text-teal-200'
-                      : 'border-rose-500/35 bg-rose-500/10 text-rose-200'
+                      ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
+                      : 'border-[#FECACA] bg-[#FEE2E2] text-[#B91C1C]'
                   }`}
                 >
                   {tgSendState.type === 'success' ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" />
                   ) : (
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
                   )}
                   <span>{tgSendState.message}</span>
                 </div>
@@ -260,11 +272,11 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
         </div>
 
         {summary && !isLoading && (
-          <div className="flex items-center justify-end gap-3 border-t border-zinc-800 px-6 py-4">
+          <div className="flex items-center justify-end gap-3 border-t border-[#E2DCD0] px-6 py-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg px-4 py-2 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer"
+              className="rounded-xl px-4 py-2 text-xs font-medium text-[#6B6860] hover:text-[#111111] cursor-pointer"
             >
               {t.close}
             </button>
@@ -272,7 +284,7 @@ export const DailySummaryModal: React.FC<DailySummaryModalProps> = ({
               type="button"
               onClick={handleSend}
               disabled={isSendingTg}
-              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#111111] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#262626] disabled:opacity-60 cursor-pointer"
             >
               {isSendingTg ? (
                 <>

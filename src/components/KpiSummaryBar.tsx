@@ -18,72 +18,78 @@ export const KpiSummaryBar: React.FC<KpiSummaryBarProps> = ({
   const totalCalls = records.length;
   const targetLeads = records.filter((r) => r.isTargetLead).length;
   const lostClients = records.filter((r) => r.isTargetLead && r.isLostLead).length;
+  const bookedCount = Math.max(0, targetLeads - lostClients);
   const lostRevenue = records.reduce(
     (sum, r) => sum + (r.isTargetLead && r.isLostLead ? r.potentialRevenue : 0),
     0
   );
+  const recoverableRevenue = Math.round(lostRevenue * 0.45);
+  const avgScore =
+    totalCalls > 0
+      ? Math.round((records.reduce((sum, r) => sum + r.score, 0) / totalCalls) * 10) / 10
+      : 0;
+  const scorePct = Math.min(100, Math.max(0, (avgScore / 10) * 100));
+  const conversionPct = targetLeads > 0 ? Math.round((bookedCount / targetLeads) * 100) : 0;
 
   const displayCurrency =
     records.find((r) => r.isTargetLead && r.isLostLead && r.currency)?.currency ||
     defaultCurrency;
 
-  const phoneCount = records.filter((r) => r.channel === 'Звонок').length;
-  const chatCount = records.filter((r) => r.channel === 'Переписка').length;
-  const bookedCount = Math.max(0, targetLeads - lostClients);
-  const lossShare = targetLeads > 0 ? Math.round((lostClients / targetLeads) * 100) : 0;
-
   return (
-    <section id="kpi-overview" aria-label={t.totalTitle}>
+    <section id="kpi-overview" aria-label={t.lostRevenueTitle}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="glass-panel glass-panel-hover rounded-xl p-5">
-          <div className="text-xs font-medium text-zinc-400">
-            {t.totalTitle}
+        <div className="rounded-2xl border border-[#FECACA] bg-[#FFFFFF] p-5 transition-colors hover:border-[#B91C1C]/40">
+          <div className="text-xs font-semibold text-[#6B6860]">
+            {t.lostRevenueTitle}
           </div>
-          <div className="mt-2.5 font-mono-tabular text-3xl font-semibold tracking-tight text-white">
-            {totalCalls}
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500 tabular-nums">
-            <span>{t.callsLabel}: {phoneCount}</span>
-            <span aria-hidden="true">·</span>
-            <span>{t.chatsLabel}: {chatCount}</span>
-          </div>
-        </div>
-
-        <div className="glass-panel glass-panel-hover rounded-xl p-5 border-teal-400/25">
-          <div className="text-xs font-medium text-zinc-400">
-            {t.targetTitle}
-          </div>
-          <div className="mt-2.5 font-mono-tabular text-3xl font-semibold tracking-tight text-white">
-            {targetLeads}
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-teal-400 tabular-nums">
-            <span>{t.bookedLabel}: {bookedCount}</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-rose-500/30 bg-[#141012] p-5 transition-colors hover:border-rose-500/45">
-          <div className="text-xs font-medium text-zinc-400">
-            {t.lostTitle}
-          </div>
-          <div className="mt-2.5 font-mono-tabular text-3xl font-semibold tracking-tight text-rose-400">
-            {lostClients}
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-rose-300/80 tabular-nums">
-            <span>{t.lostShareLabel}: {lossShare}%</span>
-            <span aria-hidden="true">·</span>
-            <span>{t.needsReview}</span>
-          </div>
-        </div>
-
-        <div className="glass-panel glass-panel-hover rounded-xl p-5">
-          <div className="text-xs font-medium text-zinc-400">
-            {t.revenueTitle}
-          </div>
-          <div className="mt-2.5 font-mono-tabular text-3xl font-semibold tracking-tight text-white">
+          <div className="mt-2.5 font-mono-tabular text-3xl font-bold tracking-tight text-[#B91C1C]">
             {formatCurrencyAmount(lostRevenue, language, displayCurrency)}
           </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500 tabular-nums">
-            <span>{t.revenueSub}</span>
+          <div className="mt-2 text-xs text-[#6B6860] tabular-nums">
+            {t.lostRevenueSub(lostClients)}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-5 transition-colors hover:border-[#111111]/25">
+          <div className="text-xs font-semibold text-[#6B6860]">
+            {t.recoverableTitle}
+          </div>
+          <div className="mt-2.5 font-mono-tabular text-3xl font-bold tracking-tight text-[#15803D]">
+            {formatCurrencyAmount(recoverableRevenue, language, displayCurrency)}
+          </div>
+          <div className="mt-2 text-xs text-[#6B6860]">
+            {t.recoverableSub}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-5 transition-colors hover:border-[#111111]/25">
+          <div className="text-xs font-semibold text-[#6B6860]">
+            {t.avgScoreTitle}
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-1.5 font-mono-tabular text-3xl font-bold tracking-tight text-[#111111]">
+            <span>{avgScore > 0 ? avgScore.toFixed(1) : '—'}</span>
+            <span className="text-base font-medium text-[#6B6860]">/ 10</span>
+          </div>
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#EAE3D5]">
+            <div
+              className="h-full rounded-full bg-[#111111] transition-all duration-300"
+              style={{ width: `${scorePct}%` }}
+            />
+          </div>
+          <div className="mt-2 text-xs text-[#6B6860] tabular-nums">
+            {t.avgScoreSub(totalCalls)}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-5 transition-colors hover:border-[#111111]/25">
+          <div className="text-xs font-semibold text-[#6B6860]">
+            {t.conversionTitle}
+          </div>
+          <div className="mt-2.5 font-mono-tabular text-3xl font-bold tracking-tight text-[#111111]">
+            {conversionPct}%
+          </div>
+          <div className="mt-2 text-xs text-[#6B6860] tabular-nums">
+            {t.conversionSub(bookedCount, targetLeads)}
           </div>
         </div>
       </div>

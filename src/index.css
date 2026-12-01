@@ -3,21 +3,22 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
-    --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', sans-serif;
+    color-scheme: light;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    background-color: #08090b;
-    color: #f4f4f5;
+    background-color: #f5f0e6;
+    color: #111111;
   }
 
   body {
     letter-spacing: -0.005em;
-    background-color: #08090b;
+    background-color: #f5f0e6;
+    color: #111111;
     min-height: 100vh;
   }
 }
@@ -31,10 +32,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Minimalist Charcoal Surfaces with Subtle Hairline Borders */
+/* Warm Minimalist White Surfaces with Delicate Sand Hairline Borders */
 .glass-panel {
-  background: #101215;
-  border: 1px solid #22252a;
+  background: #ffffff;
+  border: 1px solid #e2dcd0;
 }
 
 .glass-panel-hover {
@@ -43,32 +44,32 @@
 }
 
 .glass-panel-hover:hover {
-  background: #13161a;
-  border-color: rgba(45, 212, 191, 0.35);
+  background: #ffffff;
+  border-color: #cfc6b5;
 }
 
 .glass-panel-elevated {
-  background: #111317;
-  border: 1px solid #2a2e35;
+  background: #ffffff;
+  border: 1px solid #e2dcd0;
 }
 
-/* Subtle dark scrollbar */
+/* Subtle warm minimalist scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0d0f12;
+  background: #f5f0e6;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2c313a;
+  background: #d8d0c1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(45, 212, 191, 0.45);
+  background: #6b6860;
 }
 
 @media (prefers-reduced-motion: reduce) {

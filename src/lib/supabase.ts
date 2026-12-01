@@ -45,6 +45,8 @@ export interface SupabaseCallRow {
   summary: string;
   mistakes: string[] | string | null;
   telegram_sent: boolean;
+  is_business_call?: boolean | null;
+  follow_up_message?: string | null;
 }
 
 export function normalizeCurrencyCode(raw: unknown): CurrencyCode {
@@ -113,6 +115,14 @@ export function mapCallRowToAuditRecord(
     ? mistakes[0] || summary || 'Клиент упущен без записи'
     : summary || 'Клиент успешно записан';
 
+  const isBusinessCall =
+    row.is_business_call === undefined || row.is_business_call === null
+      ? true
+      : Boolean(row.is_business_call);
+  const followUpMessage = row.follow_up_message
+    ? String(row.follow_up_message).trim()
+    : undefined;
+
   return {
     id:
       row.id !== undefined && row.id !== null
@@ -130,6 +140,7 @@ export function mapCallRowToAuditRecord(
     adminName: 'Администратор',
     avgCheck: lostRevenue > 0 ? lostRevenue : 0,
     currency,
+    isBusinessCall,
     isTargetLead: true,
     isBooked,
     isLostLead: !isBooked,
@@ -140,6 +151,7 @@ export function mapCallRowToAuditRecord(
     mistakes,
     strengths: [],
     compactDialogue: [],
+    followUpMessage,
     telegramSent: Boolean(row.telegram_sent),
   };
 }

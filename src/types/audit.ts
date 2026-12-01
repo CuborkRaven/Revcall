@@ -4,7 +4,7 @@ export type ReportLanguage = 'auto' | 'ru' | 'en' | 'hy';
 
 export type CurrencyCode = 'AMD' | 'RUB' | 'USD' | 'EUR';
 
-export type AuditFilter = 'all' | 'lost' | 'low_score';
+export type AuditFilter = 'all' | 'urgent' | 'booked' | 'mistakes';
 
 export type AppScreen = 'landing' | 'dashboard';
 
@@ -13,7 +13,7 @@ export type WorkspaceTab = 'dashboard' | 'shift' | 'checklist' | 'settings' | 'c
 export interface AuthSession {
   isAuthenticated: boolean;
   companyName: string;
-  role: 'admin' | 'company';
+  role: 'superadmin' | 'company';
   apiKey?: string;
   callsLimit?: number;
   callsUsed?: number;
@@ -25,8 +25,13 @@ export interface CompanyTenantRecord {
   id: string | number;
   created_at?: string;
   company_name: string;
+  password?: string;
   api_key: string;
-  telegram_chat_id: string;
+  telegram_bot_token?: string | null;
+  telegram_chat_id: string | null;
+  whatsapp_api_url?: string | null;
+  whatsapp_token?: string | null;
+  whatsapp_phone?: string | null;
   calls_limit: number;
   calls_used: number;
   is_active: boolean;
@@ -78,6 +83,7 @@ export interface AuditRecord {
   adminName: string;
   avgCheck: number;
   currency?: CurrencyCode;
+  isBusinessCall?: boolean;
   isTargetLead: boolean;
   isBooked: boolean;
   isLostLead: boolean;
@@ -89,6 +95,7 @@ export interface AuditRecord {
   strengths: string[];
   compactDialogue: DialogueTurn[];
   rawTranscript?: string;
+  followUpMessage?: string;
   telegramDraft?: string;
   telegramSent?: boolean;
 }
