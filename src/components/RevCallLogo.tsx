@@ -8,12 +8,12 @@ interface RevCallLogoProps {
 export const RevCallLogo: React.FC<RevCallLogoProps> = () => {
   return (
     <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2DCD0] bg-[#0A0E14]">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
         <img
-          src="/logo.png"
+          src="/logo.png?v=2"
           alt="RevCall"
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain"
         />
       </div>
       <span className="text-[17px] font-bold tracking-tight text-[#111111]">

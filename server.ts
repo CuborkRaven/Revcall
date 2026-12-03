@@ -9,6 +9,9 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { DEFAULT_SYSTEM_PROMPT } from './src/constants/mockCalls.ts';
 import followUpHandler from './api/calls/follow-up.ts';
 import dailyDigestHandler from './api/cron/daily-digest.ts';
+import agentStatusHandler from './api/agent-status.ts';
+import agentHeartbeatHandler from './api/agent-heartbeat.ts';
+import checkAgentsHandler from './api/cron/check-agents.ts';
 
 const DEFAULT_SUPABASE_URL = 'https://ylfqcpciypgfmtdodfck.supabase.co/rest/v1/';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Lzhc7syuigeytnHSxOEB7A_aGZHXxyW';
@@ -2150,6 +2153,18 @@ ${recordsDigest}`,
 
   app.all('/api/cron/daily-digest', async (req, res) => {
     await dailyDigestHandler(req, res);
+  });
+
+  app.all('/api/agent-status', async (req, res) => {
+    await agentStatusHandler(req, res);
+  });
+
+  app.all('/api/agent-heartbeat', async (req, res) => {
+    await agentHeartbeatHandler(req, res);
+  });
+
+  app.all('/api/cron/check-agents', async (req, res) => {
+    await checkAgentsHandler(req, res);
   });
 
   if (process.env.NODE_ENV !== 'production') {

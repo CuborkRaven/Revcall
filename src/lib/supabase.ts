@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { AuditRecord, CurrencyCode } from '../types/audit';
+import type { AgentDeviceRecord, AuditRecord, CurrencyCode } from '../types/audit';
 
 const DEFAULT_SUPABASE_URL = 'https://ylfqcpciypgfmtdodfck.supabase.co/rest/v1/';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Lzhc7syuigeytnHSxOEB7A_aGZHXxyW';
@@ -242,3 +242,52 @@ export async function insertCallToSupabase(
 
   return { row: (data as SupabaseCallRow) || (row as SupabaseCallRow), error: null };
 }
+
+function isMissingAgentDevicesTable(err: { message?: string; code?: string } | null): boolean {
+  if (!err) return false;
+  const msg = (err.message || '').toLowerCase();
+  return (
+    err.code === '42P01' ||
+    err.code === 'PGRST205' ||
+    msg.includes('agent_devices') ||
+    msg.includes('schema cache') ||
+    msg.includes('does not exist')
+  );
+}
+
+export async function fetchAgentDevicesFromSupabase(companyNameFilter?: string): Promise<{
+  devices: AgentDeviceRecord[];
+  needsMigration: boolean;
+  error: string | null;
+}> {
+  const cleanCompany = (companyNameFilter || '').trim();
+  let query = supabase.from('agent_devices').select('*');
+  if (cleanCompany) {
+    query = query.ilike('company_name', escapeLikePattern(cleanCompany));
+  }
+  const res = await query.order('last_seen_at', { ascending: false }).limit(200);
+
+  if (res.error) {
+    if (isMissingAgentDevicesTable(res.error)) {
+      return { devices: [], needsMigration: true, error: null };
+    }
+    return { devices: [], needsMigration: false, error: res.error.message };
+  }
+
+  const normalized = ((res.data as AgentDeviceRecord[]) || []).map((row) => ({
+    device_id: String(row.device_id || ''),
+    company_name: String(row.company_name || ''),
+    manager_name: String(row.manager_name || ''),
+    status:
+      row.status === 'stopped_by_password' || row.status === 'offline_alert'
+        ? row.status
+        : ('active' as const),
+    last_seen_at: String(row.last_seen_at || new Date().toISOString()),
+    alert_sent: Boolean(row.alert_sent),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  }));
+
+  return { devices: normalized, needsMigration: false, error: null };
+}
+

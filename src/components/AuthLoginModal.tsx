@@ -148,12 +148,12 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
 
         <div className="flex flex-col items-center text-center">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-[#E2DCD0] bg-[#0A0E14]">
+            <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-white">
               <img
-                src="/logo.png"
+                src="/logo.png?v=2"
                 alt="RevCall"
                 referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
               />
             </div>
             <span className="text-xl font-bold tracking-tight text-[#111111]">RevCall</span>

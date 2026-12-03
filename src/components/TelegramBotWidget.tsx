@@ -32,12 +32,12 @@ export const TelegramBotWidget: React.FC<TelegramBotWidgetProps> = ({
     >
       <div className="flex items-center justify-between gap-3 border-b border-[#E2DCD0] bg-[#FAF7F2] px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2DCD0] bg-[#0A0E14]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
             <img
-              src="/logo.png"
+              src="/logo.png?v=2"
               alt="RevCall"
               referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
             />
           </div>
           <div className="min-w-0">

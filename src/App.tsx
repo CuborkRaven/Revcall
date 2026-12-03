@@ -21,6 +21,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import {
+  fetchAgentDevicesFromSupabase,
   fetchCallsFromSupabase,
   insertCallToSupabase,
   mapCallRowToAuditRecord,
@@ -32,6 +33,7 @@ import { TopBar } from './components/TopBar';
 import { LandingPage } from './components/LandingPage';
 import { AuthLoginModal } from './components/AuthLoginModal';
 import { KpiSummaryBar } from './components/KpiSummaryBar';
+import { ActiveDevicesBar } from './components/ActiveDevicesBar';
 import { LostRevenueChartWidget } from './components/LostRevenueChartWidget';
 import { UploadAuditPanel, type BatchQueueItem } from './components/UploadAuditPanel';
 import { CallsAuditTable } from './components/CallsAuditTable';
@@ -57,6 +59,7 @@ import {
   INITIAL_COMPANY_PROFILES,
 } from './constants/mockCalls';
 import type {
+  AgentDeviceRecord,
   AppLanguage,
   AppScreen,
   AuditRecord,
@@ -206,6 +209,8 @@ export default function App() {
   const [summaryError, setSummaryError] = useState<string | null>(null);
 
   const [cloudRows, setCloudRows] = useState<SupabaseCallRow[]>([]);
+  const [agentDevices, setAgentDevices] = useState<AgentDeviceRecord[]>([]);
+  const [agentDevicesNeedsMigration, setAgentDevicesNeedsMigration] = useState<boolean>(false);
   const [isManualSyncing, setIsManualSyncing] = useState<boolean>(false);
   const [supabaseError, setSupabaseError] = useState<string | null>(null);
   const [sessionRichRecords, setSessionRichRecords] = useState<Record<string, AuditRecord>>({});
@@ -282,12 +287,19 @@ export default function App() {
         setIsManualSyncing(true);
       }
       const companyFilter = authRole === 'company' ? authCompanyName : undefined;
-      const { rows, error } = await fetchCallsFromSupabase(companyFilter);
-      if (error) {
-        setSupabaseError(error);
+      const [callsRes, devicesRes] = await Promise.all([
+        fetchCallsFromSupabase(companyFilter),
+        fetchAgentDevicesFromSupabase(companyFilter),
+      ]);
+      if (callsRes.error) {
+        setSupabaseError(callsRes.error);
       } else {
         setSupabaseError(null);
-        setCloudRows(rows);
+        setCloudRows(callsRes.rows);
+      }
+      if (!devicesRes.error) {
+        setAgentDevices(devicesRes.devices);
+        setAgentDevicesNeedsMigration(devicesRes.needsMigration);
       }
       if (!silent) {
         setIsManualSyncing(false);
@@ -352,6 +364,13 @@ export default function App() {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'calls' },
+        () => {
+          runSilentRefresh();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'agent_devices' },
         () => {
           runSilentRefresh();
         }
@@ -491,6 +510,21 @@ export default function App() {
     );
   }, [activeRecords, managerFilter]);
 
+  const visibleAgentDevices = useMemo<AgentDeviceRecord[]>(() => {
+    if (!isAuthenticated || !authSession) return [];
+    if (authSession.role === 'superadmin') {
+      if (adminCompanyFilter === 'all') return agentDevices;
+      const target = adminCompanyFilter.trim().toLowerCase();
+      return agentDevices.filter(
+        (d) => d.company_name.trim().toLowerCase() === target
+      );
+    }
+    const target = authSession.companyName.trim().toLowerCase();
+    return agentDevices.filter(
+      (d) => d.company_name.trim().toLowerCase() === target
+    );
+  }, [isAuthenticated, authSession, agentDevices, adminCompanyFilter]);
+
   const handleAuthSuccess = (session: AuthSession) => {
     try {
       localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(session));
@@ -544,6 +578,8 @@ export default function App() {
     }
     setAuthSession(null);
     setCloudRows([]);
+    setAgentDevices([]);
+    setAgentDevicesNeedsMigration(false);
     setTenantCompanies([]);
     setAdminCompanyFilter('all');
     setManagerFilter('all');
@@ -1520,11 +1556,11 @@ export default function App() {
         ) : !isAuthenticated ? (
           /* Strict Auth Gate Lock Screen */
           <section className="mx-auto my-12 max-w-md rounded-3xl border border-[#E2DCD0] bg-[#FFFFFF] p-8 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#E2DCD0] bg-[#0A0E14] p-1.5">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-white">
               <img
-                src="/logo.png"
+                src="/logo.png?v=2"
                 alt="RevCall"
-                className="h-full w-full rounded-lg object-contain"
+                className="h-full w-full object-contain"
               />
             </div>
             <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-1 text-[11px] font-semibold text-[#6B6860]">
@@ -1927,6 +1963,13 @@ export default function App() {
                   records={managerFilteredRecords}
                   language={language}
                   defaultCurrency={activeCompany.currency}
+                />
+
+                <ActiveDevicesBar
+                  devices={visibleAgentDevices}
+                  language={language}
+                  showCompany={authSession?.role === 'superadmin'}
+                  needsMigration={agentDevicesNeedsMigration}
                 />
 
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">

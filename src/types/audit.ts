@@ -37,6 +37,19 @@ export interface CompanyTenantRecord {
   is_active: boolean;
 }
 
+export type AgentDeviceStatus = 'active' | 'stopped_by_password' | 'offline_alert';
+
+export interface AgentDeviceRecord {
+  device_id: string;
+  company_name: string;
+  manager_name: string;
+  status: AgentDeviceStatus;
+  last_seen_at: string;
+  alert_sent: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface DialogueTurn {
   speaker: 'Клиент' | 'Администратор';
   text: string;
