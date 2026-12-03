@@ -43,6 +43,12 @@ interface CompanyDbRow {
   is_active: boolean;
 }
 
+interface ExistingDeviceRow {
+  device_id: string;
+  manager_name?: string | null;
+  status?: string | null;
+}
+
 function setCorsHeaders(res: ServerResponse): void {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -422,7 +428,89 @@ export default async function handler(
       return;
     }
 
-    const rawEvent = String(body.event || '').trim();
+    const rawEvent = String(body.event ?? '').trim();
+    const rawManager = String(body.manager_name || body.managerName || '').trim().slice(0, 128);
+
+    // Fetch existing row to preserve manager_name and detect offline_alert recovery
+    const existingRes = await supabase
+      .from('agent_devices')
+      .select('device_id, manager_name, status')
+      .eq('device_id', deviceId)
+      .limit(1);
+
+    if (existingRes.error) {
+      sendJson(res, 500, {
+        success: false,
+        error: `Supabase agent_devices error: ${existingRes.error.message}`,
+      });
+      return;
+    }
+
+    const existingRow = (existingRes.data?.[0] as ExistingDeviceRow | undefined) || undefined;
+    const effectiveManager = rawManager || String(existingRow?.manager_name || '').trim();
+
+    const botToken = String(
+      matchedCompany?.telegram_bot_token || process.env.TELEGRAM_BOT_TOKEN || ''
+    ).trim();
+    const chatId = String(
+      matchedCompany?.telegram_chat_id || process.env.TELEGRAM_CHAT_ID || ''
+    ).trim();
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+
+    // Heartbeat mode when `event` is omitted/empty
+    if (!rawEvent) {
+      const wasOfflineAlert = existingRow?.status === 'offline_alert';
+      const upsertPayload = {
+        device_id: deviceId,
+        company_name: companyName,
+        manager_name: effectiveManager,
+        status: 'active',
+        last_seen_at: nowIso,
+        alert_sent: false,
+        updated_at: nowIso,
+      };
+
+      const upsertRes = await supabase
+        .from('agent_devices')
+        .upsert(upsertPayload, { onConflict: 'device_id' })
+        .select('*')
+        .single();
+
+      if (upsertRes.error) {
+        sendJson(res, 500, {
+          success: false,
+          error: `Supabase agent_devices error: ${upsertRes.error.message}`,
+        });
+        return;
+      }
+
+      let telegramSent = false;
+      let telegramError: string | undefined;
+
+      if (wasOfflineAlert) {
+        const displayManager = effectiveManager || deviceId;
+        const recoveryText = `✅ СВЯЗЬ С УСТРОЙСТВОМ ВОССТАНОВЛЕНА (${displayManager})`;
+        const tgRes = await sendTelegramText(botToken, chatId, recoveryText);
+        telegramSent = tgRes.ok;
+        if (!tgRes.ok) {
+          telegramError = tgRes.error;
+        }
+      }
+
+      sendJson(res, 200, {
+        success: true,
+        mode: 'heartbeat',
+        recovered: wasOfflineAlert,
+        device: upsertRes.data || upsertPayload,
+        telegramSent,
+        ...(telegramError ? { telegramError } : {}),
+      });
+      return;
+    }
+
+    // Status event mode when `event` is provided
     if (
       rawEvent !== 'started' &&
       rawEvent !== 'stopped_by_password' &&
@@ -435,26 +523,6 @@ export default async function handler(
       return;
     }
     const event: AgentEventType = rawEvent;
-
-    const rawManager = String(body.manager_name || body.managerName || '').trim().slice(0, 128);
-
-    // Preserve previously registered manager_name if incoming event omits it
-    let effectiveManager = rawManager;
-    if (!effectiveManager) {
-      const existingRes = await supabase
-        .from('agent_devices')
-        .select('manager_name')
-        .eq('device_id', deviceId)
-        .limit(1);
-      if (!existingRes.error && Array.isArray(existingRes.data) && existingRes.data[0]) {
-        effectiveManager = String(
-          (existingRes.data[0] as { manager_name?: string }).manager_name || ''
-        ).trim();
-      }
-    }
-
-    const now = new Date();
-    const nowIso = now.toISOString();
     const nextStatus =
       event === 'stopped_by_password' ? 'stopped_by_password' : 'active';
 
@@ -487,13 +555,6 @@ export default async function handler(
     let telegramError: string | undefined;
 
     if (event === 'stopped_by_password' || event === 'rebooted_resumed') {
-      const botToken = String(
-        matchedCompany?.telegram_bot_token || process.env.TELEGRAM_BOT_TOKEN || ''
-      ).trim();
-      const chatId = String(
-        matchedCompany?.telegram_chat_id || process.env.TELEGRAM_CHAT_ID || ''
-      ).trim();
-
       const alertText =
         event === 'stopped_by_password'
           ? [
@@ -517,6 +578,7 @@ export default async function handler(
 
     sendJson(res, 200, {
       success: true,
+      mode: 'status',
       event,
       device: upsertRes.data || upsertPayload,
       telegramSent,

@@ -24,6 +24,30 @@
   ],
   "rewrites": [
     {
+      "source": "/api/analyze",
+      "destination": "/api/upload-call"
+    },
+    {
+      "source": "/api/agent-heartbeat",
+      "destination": "/api/agent-status"
+    },
+    {
+      "source": "/api/cron/check-agents",
+      "destination": "/api/cron?task=check-agents"
+    },
+    {
+      "source": "/api/cron/daily-digest",
+      "destination": "/api/cron?task=daily-digest"
+    },
+    {
+      "source": "/api/telegram/config",
+      "destination": "/api/telegram/send?action=config"
+    },
+    {
+      "source": "/api/health",
+      "destination": "/api/telegram/send?action=health"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

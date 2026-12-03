@@ -1,6 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 
-type VercelLikeRequest = IncomingMessage & { body?: unknown };
+type VercelLikeRequest = IncomingMessage & {
+  body?: unknown;
+  query?: Record<string, unknown>;
+};
 type VercelLikeResponse = ServerResponse & {
   status?: (code: number) => VercelLikeResponse;
   json?: (body: unknown) => void;
@@ -33,9 +36,30 @@ function sendJson(
   res.end(JSON.stringify(payload));
 }
 
+function getActionParam(req: VercelLikeRequest): string {
+  if (req.query && req.query.action !== undefined) {
+    const val = req.query.action;
+    return (Array.isArray(val) ? String(val[0] ?? '') : String(val ?? '')).trim().toLowerCase();
+  }
+  try {
+    const parsedUrl = new URL(req.url || '/', 'http://localhost');
+    const action = String(parsedUrl.searchParams.get('action') || '').trim().toLowerCase();
+    if (action) return action;
+    const pathname = parsedUrl.pathname.toLowerCase();
+    if (pathname.endsWith('/health')) return 'health';
+    if (pathname.endsWith('/config')) return 'config';
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 async function readJsonBody(req: VercelLikeRequest): Promise<Record<string, unknown>> {
   if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
     return req.body as Record<string, unknown>;
+  }
+  if (typeof req.body === 'string' && req.body.trim()) {
+    return JSON.parse(req.body) as Record<string, unknown>;
   }
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
@@ -57,8 +81,26 @@ export default async function handler(
 
   setCorsHeaders(res);
 
+  const action = getActionParam(req);
+
+  if (action === 'health') {
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: `Method ${req.method || 'UNKNOWN'} not allowed.` });
+    return;
+  }
+
+  if (action === 'config') {
+    try {
+      await readJsonBody(req);
+      sendJson(res, 200, { ok: true });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Invalid JSON payload.';
+      sendJson(res, 400, { error: message });
+    }
     return;
   }
 

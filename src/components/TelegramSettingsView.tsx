@@ -449,7 +449,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
                     sentCompanies?: number;
                     totalUnworkedLeads?: number;
                     message?: string;
-                  }>('/api/cron/daily-digest', {
+                  }>('/api/cron?task=daily-digest', {
                     method: 'POST',
                     headers: {
                       Authorization: `Bearer ${authToken}`,
