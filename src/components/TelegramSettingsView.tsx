@@ -11,6 +11,7 @@ import {
   Smartphone,
   Copy,
   Check,
+  BellRing,
 } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n/translations';
 import { safeFetchJson } from '../lib/safeFetchJson';
@@ -24,6 +25,7 @@ interface TelegramSettingsViewProps {
   config: TelegramConfig;
   onSaveConfig: (nextConfig: TelegramConfig) => void;
   companyApiKey?: string;
+  authToken?: string;
 }
 
 export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
@@ -34,6 +36,7 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
   config,
   onSaveConfig,
   companyApiKey,
+  authToken,
 }) => {
   const t = TRANSLATIONS[language].tgSettings;
 
@@ -44,6 +47,11 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
   const [copiedApiKey, setCopiedApiKey] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
+  const [isSendingDigest, setIsSendingDigest] = useState(false);
+  const [digestResult, setDigestResult] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
   const [testResult, setTestResult] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -412,6 +420,96 @@ export const TelegramSettingsView: React.FC<TelegramSettingsViewProps> = ({
           </p>
         </div>
       </div>
+
+      {authToken && (
+        <div className="rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] text-[#111111]">
+                <BellRing className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[#111111]">
+                  {t.digestTitle}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#6B6860] max-w-2xl">
+                  {t.digestSubtitle}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={isSendingDigest}
+              onClick={async () => {
+                setIsSendingDigest(true);
+                setDigestResult(null);
+                try {
+                  const { data } = await safeFetchJson<{
+                    sentCompanies?: number;
+                    totalUnworkedLeads?: number;
+                    message?: string;
+                  }>('/api/cron/daily-digest', {
+                    method: 'POST',
+                    headers: {
+                      Authorization: `Bearer ${authToken}`,
+                    },
+                  });
+                  setDigestResult({
+                    type: 'success',
+                    message:
+                      data.message ||
+                      (language === 'en'
+                        ? `Digest processed: ${data.totalUnworkedLeads || 0} unworked leads, delivered to ${data.sentCompanies || 0} Telegram chat(s).`
+                        : language === 'hy'
+                        ? `Ամփոփումն ուղարկված է՝ ${data.totalUnworkedLeads || 0} չմշակված լիդ, ${data.sentCompanies || 0} Telegram չատ։`
+                        : `Дайджест выполнен: найдено ${data.totalUnworkedLeads || 0} неотработанных обращений, отправлено в ${data.sentCompanies || 0} Telegram-чат(ов).`),
+                  });
+                } catch (err: unknown) {
+                  setDigestResult({
+                    type: 'error',
+                    message:
+                      err instanceof Error ? err.message : 'Failed to run daily digest.',
+                  });
+                } finally {
+                  setIsSendingDigest(false);
+                }
+              }}
+              className="inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-[#111111] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#262626] disabled:opacity-60 cursor-pointer"
+            >
+              {isSendingDigest ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>{t.digestSendingBtn}</span>
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  <span>{t.digestTriggerBtn}</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {digestResult && (
+            <div
+              role="status"
+              className={`mt-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium ${
+                digestResult.type === 'success'
+                  ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
+                  : 'border-[#FECACA] bg-[#FEE2E2] text-[#B91C1C]'
+              }`}
+            >
+              {digestResult.type === 'success' ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" />
+              ) : (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
+              )}
+              <span>{digestResult.message}</span>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 };

@@ -6,6 +6,9 @@ import {
   MessageCircle,
   Copy,
   Check,
+  CheckCircle2,
+  Loader2,
+  MapPin,
 } from 'lucide-react';
 import {
   TRANSLATIONS,
@@ -26,6 +29,8 @@ interface CallsAuditTableProps {
   defaultCurrency: CurrencyCode;
   selectedId: string | null;
   onSelectRecord: (record: AuditRecord) => void;
+  onToggleFollowUp?: (record: AuditRecord, nextDone: boolean) => void | Promise<void>;
+  togglingFollowUpId?: string | null;
 }
 
 function buildFallbackFollowUp(record: AuditRecord, language: AppLanguage): string {
@@ -57,6 +62,8 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
   defaultCurrency,
   selectedId,
   onSelectRecord,
+  onToggleFollowUp,
+  togglingFollowUpId,
 }) => {
   const t = TRANSLATIONS[language].table;
   const td = TRANSLATIONS[language].drawer;
@@ -99,7 +106,10 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
 
       const fullSearchText = [
         record.clientName,
+        record.contactName || '',
         record.phone || '',
+        record.phoneNumber || '',
+        record.managerName || '',
         record.companyName || '',
         record.serviceRequested,
         record.adminName,
@@ -267,6 +277,10 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
             {filteredRecords.map((record) => {
               const isSelected = selectedId === record.id;
               const recCurrency = record.currency || defaultCurrency;
+              const displayPhone = record.phoneNumber || record.phone;
+              const displayClientName = record.contactName || record.clientName;
+              const isFollowUpDone = Boolean(record.followUpDone);
+              const isToggling = togglingFollowUpId === record.id;
               const followUpText =
                 (record.followUpMessage || '').trim() ||
                 (record.isLostLead || record.score < 7
@@ -304,7 +318,7 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
                   }}
                   tabIndex={0}
                   role="button"
-                  aria-label={record.clientName}
+                  aria-label={displayClientName}
                   className={`group rounded-2xl border p-4 sm:p-5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]/40 ${
                     isSelected
                       ? 'border-[#111111] bg-[#FAF7F2]'
@@ -322,6 +336,18 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
                         <span className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${statusBadgeStyle}`}>
                           {statusLabel}
                         </span>
+                        {isFollowUpDone && (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-[#BBF7D0] bg-[#DCFCE7] px-2 py-0.5 text-[11px] font-semibold text-[#15803D]">
+                            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.followUpDoneBadge}</span>
+                          </span>
+                        )}
+                        {record.managerName && (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-[#E2DCD0] bg-[#FAF7F2] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">
+                            <MapPin className="h-3 w-3 text-[#6B6860]" aria-hidden="true" />
+                            <span>{record.managerName}</span>
+                          </span>
+                        )}
                         <span className="font-mono-tabular text-xs text-[#6B6860]">
                           {record.timestamp} · {translateChannel(record.channel, language)} · {record.durationOrLength}
                         </span>
@@ -334,17 +360,17 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
 
                       <div className="flex flex-wrap items-baseline gap-2">
                         <h3 className="text-sm font-bold text-[#111111]">
-                          {record.clientName}
+                          {displayClientName}
                         </h3>
-                        {record.phone && record.phone !== record.clientName && (
+                        {displayPhone && displayPhone !== displayClientName && (
                           <span className="font-mono-tabular text-xs font-medium text-[#6B6860]">
-                            {record.phone}
+                            {displayPhone}
                           </span>
                         )}
                       </div>
 
                       <p className="text-xs text-[#6B6860]">
-                        {record.serviceRequested} · <span className="text-[#111111] font-medium">{record.adminName}</span>
+                        {record.serviceRequested} · <span className="text-[#111111] font-medium">{record.managerName || record.adminName}</span>
                       </p>
                     </div>
 
@@ -383,49 +409,81 @@ export const CallsAuditTable: React.FC<CallsAuditTableProps> = ({
                     </div>
                   )}
 
-                  {followUpText && (
+                  {(followUpText || (onToggleFollowUp && (record.isLostLead || record.isLostRevenue))) && (
                     <div
                       onClick={(e) => e.stopPropagation()}
                       className="mt-3.5 rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] p-3.5"
                     >
-                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[11px] font-semibold uppercase tracking-wide text-[#6B6860]">
-                            {t.followUpPreviewLabel}
+                      <div className="flex flex-col gap-3">
+                        {followUpText && (
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-semibold uppercase tracking-wide text-[#6B6860]">
+                              {t.followUpPreviewLabel}
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#111111]">
+                              {followUpText}
+                            </p>
                           </div>
-                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#111111]">
-                            {followUpText}
-                          </p>
-                        </div>
+                        )}
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          <a
-                            href={buildWhatsAppHref(record.phone, followUpText)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#111111] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#262626]"
-                          >
-                            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{td.openWhatsApp}</span>
-                          </a>
-                          <button
-                            type="button"
-                            onClick={(e) => handleCopyFollowUp(e, record.id, followUpText)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#111111] cursor-pointer"
-                          >
-                            {copiedId === record.id ? (
-                              <>
-                                <Check className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
-                                <span>{td.copied}</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>{td.copy}</span>
-                              </>
-                            )}
-                          </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {followUpText && (
+                            <>
+                              <a
+                                href={buildWhatsAppHref(displayPhone, followUpText)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#111111] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#262626]"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>{t.whatsappAction}</span>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={(e) => handleCopyFollowUp(e, record.id, followUpText)}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2DCD0] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#111111] cursor-pointer"
+                              >
+                                {copiedId === record.id ? (
+                                  <>
+                                    <Check className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
+                                    <span>{td.copied}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>{t.copyText}</span>
+                                  </>
+                                )}
+                              </button>
+                            </>
+                          )}
+
+                          {onToggleFollowUp && (record.isLostLead || record.isLostRevenue || isFollowUpDone) && (
+                            <button
+                              type="button"
+                              disabled={isToggling}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleFollowUp(record, !isFollowUpDone);
+                              }}
+                              aria-pressed={isFollowUpDone}
+                              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+                                isFollowUpDone
+                                  ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
+                                  : 'border-[#E2DCD0] bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
+                              }`}
+                            >
+                              {isToggling ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              <span>
+                                {isFollowUpDone ? t.followUpDoneAction : t.markFollowUpDone}
+                              </span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

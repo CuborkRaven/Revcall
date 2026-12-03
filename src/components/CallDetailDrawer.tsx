@@ -7,6 +7,8 @@ import {
   Loader2,
   AlertCircle,
   MessageCircle,
+  CheckCircle2,
+  MapPin,
 } from 'lucide-react';
 import { safeFetchJson } from '../lib/safeFetchJson';
 import {
@@ -31,6 +33,8 @@ interface CallDetailDrawerProps {
   defaultCurrency: CurrencyCode;
   onClose: () => void;
   onTelegramGenerated: (recordId: string, telegramText: string) => void;
+  onToggleFollowUp?: (record: AuditRecord, nextDone: boolean) => void | Promise<void>;
+  togglingFollowUpId?: string | null;
 }
 
 function buildFallbackFollowUp(record: AuditRecord, language: AppLanguage): string {
@@ -66,6 +70,8 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
   defaultCurrency,
   onClose,
   onTelegramGenerated,
+  onToggleFollowUp,
+  togglingFollowUpId,
 }) => {
   const t = TRANSLATIONS[language].drawer;
   const [isGenerating, setIsGenerating] = useState(false);
@@ -93,6 +99,10 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
   if (!record) return null;
 
   const recCurrency = record.currency || defaultCurrency;
+  const displayPhone = record.phoneNumber || record.phone;
+  const displayClientName = record.contactName || record.clientName;
+  const isFollowUpDone = Boolean(record.followUpDone);
+  const isToggling = togglingFollowUpId === record.id;
   const followUpText =
     (record.followUpMessage || '').trim() ||
     buildFallbackFollowUp(record, language);
@@ -167,6 +177,12 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
                   {t.badgeBusinessCall}
                 </span>
               )}
+              {record.managerName && (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-[#E2DCD0] bg-[#FAF7F2] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">
+                  <MapPin className="h-3 w-3 text-[#6B6860]" aria-hidden="true" />
+                  <span>{record.managerName}</span>
+                </span>
+              )}
               <span className="font-mono-tabular">
                 {translateDateLabel(record.dateLabel, language)}, {record.timestamp}
               </span>
@@ -174,10 +190,10 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
               <span>{translateChannel(record.channel, language)} ({record.durationOrLength})</span>
             </div>
             <h3 id="drawer-title" className="mt-2 text-lg font-bold text-[#111111]">
-              {record.clientName}
-              {record.phone && record.phone !== record.clientName ? (
+              {displayClientName}
+              {displayPhone && displayPhone !== displayClientName ? (
                 <span className="ml-2 font-mono-tabular text-sm font-medium text-[#6B6860]">
-                  {record.phone}
+                  {displayPhone}
                 </span>
               ) : null}
             </h3>
@@ -203,7 +219,7 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
               <div className={`mt-1.5 font-mono-tabular text-2xl font-bold ${scoreTone}`}>
                 {record.score} / 10
               </div>
-              <div className="mt-1 text-xs text-[#6B6860]">{record.adminName}</div>
+              <div className="mt-1 text-xs text-[#6B6860]">{record.managerName || record.adminName}</div>
             </div>
 
             <div>
@@ -252,7 +268,7 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <a
-                href={buildWhatsAppHref(record.phone, followUpText)}
+                href={buildWhatsAppHref(displayPhone, followUpText)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-xl bg-[#111111] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#262626]"
@@ -273,10 +289,32 @@ export const CallDetailDrawer: React.FC<CallDetailDrawerProps> = ({
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t.copy}</span>
+                    <span>{t.copyText}</span>
                   </>
                 )}
               </button>
+              {onToggleFollowUp && (record.isLostLead || record.isLostRevenue || isFollowUpDone) && (
+                <button
+                  type="button"
+                  disabled={isToggling}
+                  onClick={() => onToggleFollowUp(record, !isFollowUpDone)}
+                  aria-pressed={isFollowUpDone}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+                    isFollowUpDone
+                      ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
+                      : 'border-[#E2DCD0] bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
+                  }`}
+                >
+                  {isToggling ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {isFollowUpDone ? t.followUpDoneAction : t.markFollowUpDone}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 

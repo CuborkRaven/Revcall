@@ -78,6 +78,9 @@ export interface AuditRecord {
   durationOrLength: string;
   clientName: string;
   phone?: string;
+  phoneNumber?: string;
+  contactName?: string;
+  managerName?: string;
   companyName?: string;
   serviceRequested: string;
   adminName: string;
@@ -87,6 +90,7 @@ export interface AuditRecord {
   isTargetLead: boolean;
   isBooked: boolean;
   isLostLead: boolean;
+  isLostRevenue?: boolean;
   potentialRevenue: number;
   score: number;
   summary: string;
@@ -96,6 +100,7 @@ export interface AuditRecord {
   compactDialogue: DialogueTurn[];
   rawTranscript?: string;
   followUpMessage?: string;
+  followUpDone?: boolean;
   telegramDraft?: string;
   telegramSent?: boolean;
 }

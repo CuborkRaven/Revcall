@@ -552,6 +552,8 @@ export default async function handler(
     let providedApiKey = headerOrQueryKey;
     let companyName = '';
     let phone = '';
+    let contactName = '';
+    let managerName = '';
     let rawTranscriptText = '';
     let currencyRaw: unknown;
     let reportLangRaw: unknown;
@@ -574,7 +576,9 @@ export default async function handler(
 
       providedApiKey = getFieldString(fields, 'api_key') || headerOrQueryKey;
       companyName = getFieldString(fields, 'company_name') || getFieldString(fields, 'companyName');
-      phone = getFieldString(fields, 'phone');
+      phone = getFieldString(fields, 'phone_number') || getFieldString(fields, 'phone');
+      contactName = getFieldString(fields, 'contact_name') || getFieldString(fields, 'contactName');
+      managerName = getFieldString(fields, 'manager_name') || getFieldString(fields, 'managerName');
       rawTranscriptText = getFieldString(fields, 'transcriptText');
       currencyRaw = getFieldString(fields, 'currency');
       reportLangRaw = getFieldString(fields, 'reportLanguage');
@@ -598,7 +602,9 @@ export default async function handler(
 
       providedApiKey = String(jsonBody.api_key || '').trim() || headerOrQueryKey;
       companyName = String(jsonBody.company_name || jsonBody.companyName || '').trim();
-      phone = String(jsonBody.phone || '').trim();
+      phone = String(jsonBody.phone_number || jsonBody.phone || '').trim();
+      contactName = String(jsonBody.contact_name || jsonBody.contactName || '').trim();
+      managerName = String(jsonBody.manager_name || jsonBody.managerName || '').trim();
       rawTranscriptText = String(jsonBody.transcriptText || '').trim();
       currencyRaw = jsonBody.currency;
       reportLangRaw = jsonBody.reportLanguage;
@@ -915,8 +921,11 @@ ${langDirective}
 
 Audit Context:
 - Company: ${companyName}
-- Source Type: ${sourceMode}
-- Reference average ticket for lost revenue estimation: ${avgCheck} ${currencySymbol} (${currency}). If is_booked is true or isTargetLead is false, set lost_revenue to 0.`;
+- Source Type: ${sourceMode}${contactName ? `\n- Known Caller Contact Name: ${contactName}` : ''}${
+      managerName ? `\n- Assigned Manager / Branch: ${managerName}` : ''
+    }
+- Keep "summary" concise (1 clear sentence describing outcome and key detail).
+- Reference average ticket for lost revenue estimation: ${avgCheck} ${currencySymbol} (${currency}). If is_booked is true or isTargetLead is false or is_business_call is false, set lost_revenue to 0.`;
 
     let contents: Parameters<typeof ai.models.generateContent>[0]['contents'];
 
@@ -947,6 +956,8 @@ Audit Context:
           {
             text: `Transcribe and analyze this inbound phone call for company "${companyName}"${
               phone ? ` (caller phone: ${phone})` : ''
+            }${contactName ? ` (contact: ${contactName})` : ''}${
+              managerName ? ` (manager/branch: ${managerName})` : ''
             }. Put the full verbatim transcript (labeled "Клиент:" / "Администратор:") in "transcript", set "channel" to "Звонок", and return the complete structured JSON audit.`,
           },
         ],
@@ -954,6 +965,8 @@ Audit Context:
     } else {
       contents = `Analyze this customer conversation / social media & messenger chat for company "${companyName}"${
         phone ? ` (phone: ${phone})` : ''
+      }${contactName ? ` (contact: ${contactName})` : ''}${
+        managerName ? ` (manager/branch: ${managerName})` : ''
       }. Set "channel" to "Переписка" (unless clearly a phone transcript) and return the complete structured JSON audit:\n\n${rawTranscriptText}`;
     }
 
@@ -1022,39 +1035,57 @@ Audit Context:
       : [];
     const finalTranscript = String(parsed.transcript || rawTranscriptText || '').trim();
     const resolvedPhone = phone || extractPhoneNumber(finalTranscript) || '';
-    const followUpMessage = String(parsed.follow_up_message || '').trim();
+    const resolvedContactName = contactName || String(parsed.clientName || '').trim();
+    const resolvedManagerName = managerName || String(parsed.adminName || '').trim();
+    const isLostRevenue = Boolean(isBusinessCall && isTargetLead && !isBooked);
+    const effectiveLostRevenue = isBusinessCall ? lostRevenue : 0;
+
+    let followUpMessage = isBusinessCall
+      ? String(parsed.follow_up_message || '').trim()
+      : '';
+    if (isLostRevenue && !followUpMessage) {
+      const greetName = resolvedContactName ? `, ${resolvedContactName.split('·')[0].trim()}` : '';
+      followUpMessage =
+        outputLanguage === 'en'
+          ? `Hello${greetName}! Thank you for contacting ${companyName}. We have open slots today and tomorrow — would you like us to reserve a convenient time for you?`
+          : outputLanguage === 'hy'
+          ? `Բարև Ձեզ${greetName}։ Շնորհակալություն ${companyName} դիմելու համար։ Մենք ունենք ազատ ժամեր այսօր և վաղը՝ կցանկանա՞ք ամրագրել Ձեզ հարմար ժամ։`
+          : `Здравствуйте${greetName}! Вы обращались в ${companyName}. Мы подобрали удобное время для записи — подскажите, когда вам будет комфортно приехать?`;
+    }
 
     const mistakesBlock =
       mistakes.length > 0 ? `\nОшибки: ${mistakes.slice(0, 3).join('; ')}` : '';
     const reportText =
       String(parsed.telegramDraft || '').trim() ||
       (outputLanguage === 'en'
-        ? `RevCall · ${companyName}\n${
+        ? `RevCall · ${companyName}${resolvedManagerName ? ` (${resolvedManagerName})` : ''}\n${
             !isBooked ? 'Alert: Lost Lead' : score < 6 ? 'Alert: Low Call Score' : 'Booked Call Report'
-          }\nPhone: ${resolvedPhone || 'Not provided'}\nScore: ${score}/10 | Lost Revenue: ${lostRevenue} ${currencySymbol}\nSummary: ${summary}${
+          }\nClient: ${resolvedContactName || 'Not provided'} · ${resolvedPhone || 'No phone'}\nScore: ${score}/10 | Lost Revenue: ${effectiveLostRevenue} ${currencySymbol}\nSummary: ${summary}${
             mistakes.length > 0 ? `\nMistakes: ${mistakes.slice(0, 3).join('; ')}` : ''
           }`
         : outputLanguage === 'hy'
-        ? `RevCall · ${companyName}\n${
+        ? `RevCall · ${companyName}${resolvedManagerName ? ` (${resolvedManagerName})` : ''}\n${
             !isBooked ? 'Ահազանգ՝ կորցրած հաճախորդ' : score < 6 ? 'Ահազանգ՝ ցածր գնահատական' : 'Հաջողված զանգի հաշվետվություն'
-          }\nՀեռախոս՝ ${resolvedPhone || 'Նշված չէ'}\nԳնահատական՝ ${score}/10 | Կորուստ՝ ${lostRevenue} ${currencySymbol}\nԱմփոփում՝ ${summary}${
+          }\nՀաճախորդ՝ ${resolvedContactName || 'Նշված չէ'} · ${resolvedPhone || 'Հեռախոս չկա'}\nԳնահատական՝ ${score}/10 | Կորուստ՝ ${effectiveLostRevenue} ${currencySymbol}\nԱմփոփում՝ ${summary}${
             mistakes.length > 0 ? `\nՍխալներ՝ ${mistakes.slice(0, 3).join('; ')}` : ''
           }`
-        : `RevCall · ${companyName}\n${
+        : `RevCall · ${companyName}${resolvedManagerName ? ` (${resolvedManagerName})` : ''}\n${
             !isBooked ? 'Тревога: упущен клиент' : score < 6 ? 'Тревога: низкая оценка обращения' : 'Отчет по звонку: клиент записан'
-          }\nТелефон: ${resolvedPhone || 'Не указан'}\nОценка: ${score}/10 | Потери: ${lostRevenue} ${currencySymbol}\nРезюме: ${summary}${mistakesBlock}`);
+          }\nКлиент: ${resolvedContactName || 'Не указан'} · ${resolvedPhone || 'Нет номера'}\nОценка: ${score}/10 | Потери: ${effectiveLostRevenue} ${currencySymbol}\nРезюме: ${summary}${mistakesBlock}`);
 
     // Multi-tenant Telegram delivery: client bot token -> env global bot token fallback
     let telegramSent = false;
     const companyBotToken = String(matchedCompany?.telegram_bot_token || '').trim();
     const effectiveBotToken = companyBotToken || requestBotToken || envBotToken;
     const companyChatId = String(matchedCompany?.telegram_chat_id || '').trim();
-    const shouldAlertFallback = (isTargetLead && !isBooked) || score < 6;
+    const shouldAlertFallback = isBusinessCall && ((isTargetLead && !isBooked) || score < 6);
 
     const targetChatIds = Array.from(
       new Set(
         (companyChatId
-          ? [companyChatId, requestChatId, adminEnvChatId]
+          ? isBusinessCall
+            ? [companyChatId, requestChatId, adminEnvChatId]
+            : []
           : shouldAlertFallback
           ? [requestChatId, adminEnvChatId]
           : []
@@ -1092,7 +1123,7 @@ Audit Context:
     const waPhone = String(matchedCompany?.whatsapp_phone || '').trim();
     const waToken = String(matchedCompany?.whatsapp_token || '').trim();
 
-    if (waUrl && waPhone && isSafeWebhookUrl(waUrl)) {
+    if (isBusinessCall && waUrl && waPhone && isSafeWebhookUrl(waUrl)) {
       try {
         const cleanWaDigits = waPhone.replace(/[^\d]/g, '') || waPhone;
         const waHeaders: Record<string, string> = {
@@ -1127,7 +1158,7 @@ Audit Context:
       phone: resolvedPhone || null,
       score,
       is_booked: isBooked,
-      lost_revenue: lostRevenue,
+      lost_revenue: effectiveLostRevenue,
       currency,
       summary,
       mistakes,
@@ -1136,8 +1167,13 @@ Audit Context:
 
     const extendedCallRecord = {
       ...coreCallRecord,
+      phone_number: resolvedPhone || null,
+      contact_name: resolvedContactName || null,
+      manager_name: resolvedManagerName || null,
       is_business_call: isBusinessCall,
+      is_lost_revenue: isLostRevenue,
       follow_up_message: followUpMessage || null,
+      follow_up_done: false,
     };
 
     let insertedRow: Record<string, unknown> | null = null;
@@ -1199,30 +1235,57 @@ Audit Context:
       }
     }
 
+    const enrichedData = {
+      ...(insertedRow || coreCallRecord),
+      phone_number: (insertedRow?.phone_number as string | null) ?? (resolvedPhone || null),
+      contact_name: (insertedRow?.contact_name as string | null) ?? (resolvedContactName || null),
+      manager_name: (insertedRow?.manager_name as string | null) ?? (resolvedManagerName || null),
+      is_business_call:
+        insertedRow?.is_business_call !== undefined
+          ? Boolean(insertedRow.is_business_call)
+          : isBusinessCall,
+      is_lost_revenue:
+        insertedRow?.is_lost_revenue !== undefined
+          ? Boolean(insertedRow.is_lost_revenue)
+          : isLostRevenue,
+      follow_up_message:
+        (insertedRow?.follow_up_message as string | null) ?? (followUpMessage || null),
+      follow_up_done: Boolean(insertedRow?.follow_up_done),
+    };
+
     sendJson(res, 200, {
       success: true,
-      data: insertedRow || {
-        ...coreCallRecord,
-        is_business_call: isBusinessCall,
-        follow_up_message: followUpMessage,
-      },
+      ignored: !isBusinessCall,
+      is_business_call: isBusinessCall,
+      is_lost_revenue: isLostRevenue,
+      estimated_loss: effectiveLostRevenue,
+      summary,
+      follow_up_message: followUpMessage,
+      phone_number: resolvedPhone,
+      contact_name: resolvedContactName,
+      manager_name: resolvedManagerName,
+      data: enrichedData,
       telegramSent,
       whatsappSent,
       transcript: finalTranscript,
       companyQuota: updatedQuota,
       audit: {
-        clientName: String(parsed.clientName || '').trim(),
+        clientName: resolvedContactName,
+        phoneNumber: resolvedPhone,
+        contactName: resolvedContactName,
+        managerName: resolvedManagerName,
         channel: hasAudio ? 'Звонок' : parsed.channel === 'Звонок' ? 'Звонок' : 'Переписка',
         durationOrLength:
           String(parsed.durationOrLength || '').trim() || (hasAudio ? 'Аудио' : 'Диалог'),
         serviceRequested: String(parsed.serviceRequested || '').trim(),
-        adminName: String(parsed.adminName || '').trim(),
+        adminName: resolvedManagerName,
         currency,
         isBusinessCall,
         isTargetLead,
         isBooked,
         isLostLead,
-        potentialRevenue: lostRevenue,
+        isLostRevenue,
+        potentialRevenue: effectiveLostRevenue,
         score,
         summary,
         leakReason,
@@ -1230,6 +1293,7 @@ Audit Context:
         strengths,
         compactDialogue,
         followUpMessage,
+        followUpDone: false,
         telegramDraft: String(parsed.telegramDraft || '').trim(),
       },
     });

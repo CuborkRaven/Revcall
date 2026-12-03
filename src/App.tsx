@@ -18,6 +18,7 @@ import {
   Shield,
   ShieldCheck,
   Filter,
+  MapPin,
 } from 'lucide-react';
 import {
   fetchCallsFromSupabase,
@@ -209,6 +210,9 @@ export default function App() {
   const [supabaseError, setSupabaseError] = useState<string | null>(null);
   const [sessionRichRecords, setSessionRichRecords] = useState<Record<string, AuditRecord>>({});
   const [adminCompanyFilter, setAdminCompanyFilter] = useState<string>('all');
+  const [managerFilter, setManagerFilter] = useState<string>('all');
+  const [togglingFollowUpId, setTogglingFollowUpId] = useState<string | null>(null);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [tenantCompanies, setTenantCompanies] = useState<CompanyTenantRecord[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -470,6 +474,23 @@ export default function App() {
     });
   }, [isAuthenticated, authSession, cloudRows, sessionRichRecords, adminCompanyFilter]);
 
+  const managerFilterOptions = useMemo<string[]>(() => {
+    const names = new Set<string>();
+    for (const r of activeRecords) {
+      const mgr = (r.managerName || '').trim();
+      if (mgr) names.add(mgr);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [activeRecords]);
+
+  const managerFilteredRecords = useMemo<AuditRecord[]>(() => {
+    if (managerFilter === 'all') return activeRecords;
+    const target = managerFilter.trim().toLowerCase();
+    return activeRecords.filter(
+      (r) => (r.managerName || '').trim().toLowerCase() === target
+    );
+  }, [activeRecords, managerFilter]);
+
   const handleAuthSuccess = (session: AuthSession) => {
     try {
       localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(session));
@@ -506,6 +527,7 @@ export default function App() {
     }
 
     setAdminCompanyFilter('all');
+    setManagerFilter('all');
     setAuthSession(session);
     setIsAuthModalOpen(false);
     setActiveScreen('dashboard');
@@ -524,6 +546,8 @@ export default function App() {
     setCloudRows([]);
     setTenantCompanies([]);
     setAdminCompanyFilter('all');
+    setManagerFilter('all');
+    setFollowUpError(null);
     setSessionRichRecords({});
     setSelectedRecordId(null);
     setSupabaseError(null);
@@ -624,6 +648,14 @@ export default function App() {
 
     let data: {
       success?: boolean;
+      ignored?: boolean;
+      is_lost_revenue?: boolean;
+      estimated_loss?: number;
+      summary?: string;
+      follow_up_message?: string;
+      phone_number?: string;
+      contact_name?: string;
+      manager_name?: string;
       data?: SupabaseCallRow;
       telegramSent?: boolean;
       transcript?: string;
@@ -634,6 +666,9 @@ export default function App() {
       };
       audit?: {
         clientName?: string;
+        phoneNumber?: string;
+        contactName?: string;
+        managerName?: string;
         channel?: string;
         durationOrLength?: string;
         serviceRequested?: string;
@@ -642,6 +677,7 @@ export default function App() {
         isBusinessCall?: boolean;
         isBooked?: boolean;
         isLostLead?: boolean;
+        isLostRevenue?: boolean;
         potentialRevenue?: number;
         score?: number;
         summary?: string;
@@ -650,6 +686,7 @@ export default function App() {
         strengths?: string[];
         compactDialogue?: Array<{ speaker: 'Клиент' | 'Администратор'; text: string }>;
         followUpMessage?: string;
+        followUpDone?: boolean;
         telegramDraft?: string;
       };
     };
@@ -741,9 +778,23 @@ export default function App() {
     const isLostLead = isTargetLead && !isBooked ? true : Boolean(audited.isLostLead);
 
     const extractedPhone =
+      data.phone_number ||
+      savedFromApi?.phone_number ||
       savedFromApi?.phone ||
       extractPhoneNumber(data.transcript || params.transcriptText || '') ||
       null;
+    const resolvedContactName =
+      data.contact_name ||
+      savedFromApi?.contact_name ||
+      audited.contactName ||
+      audited.clientName ||
+      '';
+    const resolvedManagerName =
+      data.manager_name ||
+      savedFromApi?.manager_name ||
+      audited.managerName ||
+      audited.adminName ||
+      '';
 
     const newRecord: AuditRecord = {
       id: `call-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
@@ -754,13 +805,16 @@ export default function App() {
       durationOrLength:
         audited.durationOrLength || (params.audioFile ? 'Аудио' : 'Диалог'),
       clientName:
-        audited.clientName ||
+        resolvedContactName ||
         (language === 'en'
           ? 'New Inquiry'
           : language === 'hy'
           ? 'Նոր դիմում'
           : 'Новое обращение'),
       phone: extractedPhone || undefined,
+      phoneNumber: extractedPhone || undefined,
+      contactName: resolvedContactName || undefined,
+      managerName: resolvedManagerName || undefined,
       companyName: resolvedCompanyName,
       serviceRequested:
         audited.serviceRequested ||
@@ -770,7 +824,7 @@ export default function App() {
           ? 'Խորհրդատվություն'
           : 'Консультация'),
       adminName:
-        audited.adminName ||
+        resolvedManagerName ||
         params.companySnapshot.activeShift?.adminName ||
         (language === 'en'
           ? 'Admin'
@@ -789,10 +843,16 @@ export default function App() {
       isTargetLead,
       isBooked,
       isLostLead,
+      isLostRevenue:
+        data.is_lost_revenue !== undefined
+          ? Boolean(data.is_lost_revenue)
+          : audited.isLostRevenue !== undefined
+          ? Boolean(audited.isLostRevenue)
+          : isTargetLead && !isBooked,
       potentialRevenue:
-        Number(audited.potentialRevenue ?? savedFromApi?.lost_revenue) || 0,
+        Number(data.estimated_loss ?? audited.potentialRevenue ?? savedFromApi?.lost_revenue) || 0,
       score: Number(audited.score ?? savedFromApi?.score) || 5,
-      summary: audited.summary || savedFromApi?.summary || '',
+      summary: data.summary || audited.summary || savedFromApi?.summary || '',
       leakReason: audited.leakReason || audited.summary || savedFromApi?.summary || '',
       mistakes: Array.isArray(audited.mistakes)
         ? audited.mistakes
@@ -805,8 +865,10 @@ export default function App() {
         : [],
       rawTranscript: data.transcript || params.transcriptText,
       followUpMessage:
+        data.follow_up_message ||
         audited.followUpMessage ||
         (savedFromApi?.follow_up_message ? String(savedFromApi.follow_up_message) : undefined),
+      followUpDone: Boolean(savedFromApi?.follow_up_done ?? audited.followUpDone),
       telegramDraft: audited.telegramDraft || undefined,
     };
 
@@ -991,6 +1053,59 @@ export default function App() {
       );
     } finally {
       setIsAuditing(false);
+    }
+  };
+
+  const handleToggleFollowUp = async (record: AuditRecord, nextDone: boolean) => {
+    setFollowUpError(null);
+    if (!record.id.startsWith('supa-')) {
+      setSessionRichRecords((prev) => ({
+        ...prev,
+        [record.id]: { ...record, followUpDone: nextDone },
+      }));
+      return;
+    }
+
+    if (!authSession?.authToken) {
+      setFollowUpError('Требуется повторная авторизация для сохранения статуса возврата.');
+      return;
+    }
+
+    setTogglingFollowUpId(record.id);
+    try {
+      await safeFetchJson<{ success?: boolean; follow_up_done?: boolean }>(
+        '/api/calls/follow-up',
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authSession.authToken}`,
+          },
+          body: JSON.stringify({
+            id: record.id,
+            follow_up_done: nextDone,
+          }),
+        }
+      );
+
+      setCloudRows((prev) =>
+        prev.map((row) =>
+          row.id !== undefined && row.id !== null && `supa-${row.id}` === record.id
+            ? { ...row, follow_up_done: nextDone }
+            : row
+        )
+      );
+      setSessionRichRecords((prev) =>
+        prev[record.id]
+          ? { ...prev, [record.id]: { ...prev[record.id], followUpDone: nextDone } }
+          : prev
+      );
+    } catch (err: unknown) {
+      setFollowUpError(
+        err instanceof Error ? err.message : 'Не удалось обновить статус возврата.'
+      );
+    } finally {
+      setTogglingFollowUpId((curr) => (curr === record.id ? null : curr));
     }
   };
 
@@ -1469,6 +1584,7 @@ export default function App() {
                           value={adminCompanyFilter}
                           onChange={(e) => {
                             setAdminCompanyFilter(e.target.value);
+                            setManagerFilter('all');
                             setSelectedRecordId(null);
                           }}
                           className="bg-transparent pr-1 text-xs font-semibold text-[#111111] focus:outline-none cursor-pointer"
@@ -1730,10 +1846,85 @@ export default function App() {
               </div>
             )}
 
+            {followUpError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-2xl border border-[#FECACA] bg-[#FEE2E2] px-4 py-3 text-xs text-[#B91C1C]"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
+                <span>{followUpError}</span>
+              </div>
+            )}
+
             {activeTab === 'dashboard' && (
               <>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2DCD0] bg-[#FFFFFF] px-4 py-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#111111]">
+                    <MapPin className="h-4 w-4 text-[#6B6860]" aria-hidden="true" />
+                    <span>{td.filterManagerLabel}</span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManagerFilter('all');
+                        setSelectedRecordId(null);
+                      }}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        managerFilter === 'all'
+                          ? 'border-[#111111] bg-[#111111] text-white'
+                          : 'border-[#E2DCD0] bg-[#FAF7F2] text-[#6B6860] hover:border-[#111111]/40 hover:text-[#111111]'
+                      }`}
+                    >
+                      {td.filterAllManagers}
+                    </button>
+
+                    {managerFilterOptions.slice(0, 5).map((mgr) => {
+                      const active = managerFilter.toLowerCase() === mgr.toLowerCase();
+                      return (
+                        <button
+                          key={mgr}
+                          type="button"
+                          onClick={() => {
+                            setManagerFilter(mgr);
+                            setSelectedRecordId(null);
+                          }}
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#111111] bg-[#111111] text-white'
+                              : 'border-[#E2DCD0] bg-[#FAF7F2] text-[#6B6860] hover:border-[#111111]/40 hover:text-[#111111]'
+                          }`}
+                        >
+                          {mgr}
+                        </button>
+                      );
+                    })}
+
+                    {managerFilterOptions.length > 5 && (
+                      <select
+                        id="manager-branch-filter"
+                        aria-label={td.filterManagerLabel}
+                        value={managerFilter}
+                        onChange={(e) => {
+                          setManagerFilter(e.target.value);
+                          setSelectedRecordId(null);
+                        }}
+                        className="rounded-xl border border-[#E2DCD0] bg-[#FAF7F2] px-3 py-1.5 text-xs font-semibold text-[#111111] focus:border-[#111111] focus:outline-none cursor-pointer"
+                      >
+                        <option value="all">{td.filterAllManagers}</option>
+                        {managerFilterOptions.map((mgr) => (
+                          <option key={mgr} value={mgr}>
+                            {mgr}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </div>
+
                 <KpiSummaryBar
-                  records={activeRecords}
+                  records={managerFilteredRecords}
                   language={language}
                   defaultCurrency={activeCompany.currency}
                 />
@@ -1756,17 +1947,19 @@ export default function App() {
                     />
 
                     <LostRevenueChartWidget
-                      records={activeRecords}
+                      records={managerFilteredRecords}
                       language={language}
                       defaultCurrency={activeCompany.currency}
                     />
 
                     <CallsAuditTable
-                      records={activeRecords}
+                      records={managerFilteredRecords}
                       language={language}
                       defaultCurrency={activeCompany.currency}
                       selectedId={selectedRecordId}
                       onSelectRecord={(record) => setSelectedRecordId(record.id)}
+                      onToggleFollowUp={handleToggleFollowUp}
+                      togglingFollowUpId={togglingFollowUpId}
                     />
                   </div>
 
@@ -1829,6 +2022,7 @@ export default function App() {
                 language={language}
                 reportLanguage={activeCompany.reportLanguage || 'auto'}
                 companyApiKey={authSession?.apiKey}
+                authToken={authSession?.authToken}
                 onChangeReportLanguage={(nextReportLang: ReportLanguage) =>
                   updateActiveCompany((company) => ({
                     ...company,
@@ -1908,6 +2102,8 @@ export default function App() {
             defaultCurrency={activeCompany.currency}
             onClose={() => setSelectedRecordId(null)}
             onTelegramGenerated={handleTelegramGenerated}
+            onToggleFollowUp={handleToggleFollowUp}
+            togglingFollowUpId={togglingFollowUpId}
           />
 
           <SystemPromptModal

@@ -38,14 +38,17 @@ export const KpiSummaryBar: React.FC<KpiSummaryBarProps> = ({
   return (
     <section id="kpi-overview" aria-label={t.lostRevenueTitle}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#FECACA] bg-[#FFFFFF] p-5 transition-colors hover:border-[#B91C1C]/40">
-          <div className="text-xs font-semibold text-[#6B6860]">
-            {t.lostRevenueTitle}
+        <div className="relative overflow-hidden rounded-2xl border border-[#262626] bg-gradient-to-br from-[#111111] via-[#151517] to-[#1D1D20] p-5 text-white shadow-sm transition-colors hover:border-[#3F3F46]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-white/75">
+              {t.lostRevenueTitle}
+            </span>
+            <span className="h-2 w-2 rounded-full bg-[#F87171]" aria-hidden="true" />
           </div>
-          <div className="mt-2.5 font-mono-tabular text-3xl font-bold tracking-tight text-[#B91C1C]">
+          <div className="mt-2.5 font-mono-tabular text-3xl font-bold tracking-tight text-[#FCA5A5]">
             {formatCurrencyAmount(lostRevenue, language, displayCurrency)}
           </div>
-          <div className="mt-2 text-xs text-[#6B6860] tabular-nums">
+          <div className="mt-2 text-xs text-white/65 tabular-nums">
             {t.lostRevenueSub(lostClients)}
           </div>
         </div>

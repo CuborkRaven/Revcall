@@ -38,6 +38,9 @@ export interface SupabaseCallRow {
   created_at?: string;
   company_name: string;
   phone: string | null;
+  phone_number?: string | null;
+  contact_name?: string | null;
+  manager_name?: string | null;
   score: number;
   is_booked: boolean;
   lost_revenue: number;
@@ -46,7 +49,9 @@ export interface SupabaseCallRow {
   mistakes: string[] | string | null;
   telegram_sent: boolean;
   is_business_call?: boolean | null;
+  is_lost_revenue?: boolean | null;
   follow_up_message?: string | null;
+  follow_up_done?: boolean | null;
 }
 
 export function normalizeCurrencyCode(raw: unknown): CurrencyCode {
@@ -107,7 +112,9 @@ export function mapCallRowToAuditRecord(
   const score = Math.min(10, Math.max(0, Number(row.score) || 0));
   const lostRevenue = Math.max(0, Number(row.lost_revenue) || 0);
   const currency = normalizeCurrencyCode(row.currency);
-  const phone = row.phone ? String(row.phone).trim() : '';
+  const phoneNumber = String(row.phone_number || row.phone || '').trim();
+  const contactName = row.contact_name ? String(row.contact_name).trim() : '';
+  const managerName = row.manager_name ? String(row.manager_name).trim() : '';
   const summary = String(row.summary || '').trim();
   const companyName = String(row.company_name || '').trim();
 
@@ -119,9 +126,14 @@ export function mapCallRowToAuditRecord(
     row.is_business_call === undefined || row.is_business_call === null
       ? true
       : Boolean(row.is_business_call);
+  const isLostRevenue =
+    row.is_lost_revenue !== undefined && row.is_lost_revenue !== null
+      ? Boolean(row.is_lost_revenue)
+      : !isBooked && lostRevenue > 0;
   const followUpMessage = row.follow_up_message
     ? String(row.follow_up_message).trim()
     : undefined;
+  const followUpDone = Boolean(row.follow_up_done);
 
   return {
     id:
@@ -132,18 +144,25 @@ export function mapCallRowToAuditRecord(
     timestamp: formatTimeHHMM(validDate),
     dateLabel: formatDateLabel(validDate),
     channel: 'Звонок',
-    durationOrLength: phone ? 'Android / Аудио' : 'Аудио',
-    clientName: phone || (companyName ? `${companyName} · Входящий` : 'Входящий звонок'),
-    phone: phone || undefined,
+    durationOrLength: phoneNumber ? 'Android / Аудио' : 'Аудио',
+    clientName:
+      contactName ||
+      phoneNumber ||
+      (companyName ? `${companyName} · Входящий` : 'Входящий звонок'),
+    phone: phoneNumber || undefined,
+    phoneNumber: phoneNumber || undefined,
+    contactName: contactName || undefined,
+    managerName: managerName || undefined,
     companyName: companyName || undefined,
     serviceRequested: companyName || 'Входящее обращение',
-    adminName: 'Администратор',
+    adminName: managerName || 'Администратор',
     avgCheck: lostRevenue > 0 ? lostRevenue : 0,
     currency,
     isBusinessCall,
     isTargetLead: true,
     isBooked,
     isLostLead: !isBooked,
+    isLostRevenue,
     potentialRevenue: isBooked ? 0 : lostRevenue,
     score,
     summary,
@@ -152,6 +171,7 @@ export function mapCallRowToAuditRecord(
     strengths: [],
     compactDialogue: [],
     followUpMessage,
+    followUpDone,
     telegramSent: Boolean(row.telegram_sent),
   };
 }
