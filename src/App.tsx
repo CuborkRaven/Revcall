@@ -356,7 +356,7 @@ export default function App() {
       refreshQuotaRef.current();
     };
 
-    const interval = window.setInterval(runSilentRefresh, 15000);
+    const interval = window.setInterval(runSilentRefresh, 20000);
     window.addEventListener('focus', runSilentRefresh);
 
     const realtimeChannel = supabase

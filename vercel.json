@@ -17,7 +17,7 @@
         },
         {
           "key": "Access-Control-Allow-Headers",
-          "value": "Content-Type, Authorization, X-Requested-With, X-API-Key, Accept, Origin"
+          "value": "Content-Type, Authorization, X-Requested-With, X-API-Key, X-Cron-Secret, Accept, Origin"
         }
       ]
     }

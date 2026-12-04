@@ -554,21 +554,21 @@ export default async function handler(
     let telegramSent = false;
     let telegramError: string | undefined;
 
-    if (event === 'stopped_by_password' || event === 'rebooted_resumed') {
-      const alertText =
-        event === 'stopped_by_password'
-          ? [
-              '⚠️ МОНИТОРИНГ ОТКЛЮЧЕН ВРУЧНУЮ (по паролю)',
-              `Менеджер/Точка: ${displayManager}`,
-              `Устройство: ${deviceId}`,
-              `Время: ${formatReadableTime(now)}`,
-            ].join('\n')
-          : [
-              '🔄 УСТРОЙСТВО ПЕРЕЗАГРУЖЕНО',
-              `Менеджер/Точка: ${displayManager}`,
-              'Мониторинг автоматически восстановлен и работает в фоне.',
-            ].join('\n');
+    let alertText = '';
+    if (event === 'started') {
+      alertText = `🟢 СЕАНС ЗАПУЩЕН: ${displayManager} (${deviceId}) в сети.`;
+    } else if (event === 'stopped_by_password') {
+      alertText = [
+        '⚠️ РАБОТНИК ОТКЛЮЧИЛ МОНИТОРИНГ (введен пароль)',
+        `Менеджер/Точка: ${displayManager}`,
+        `Устройство: ${deviceId}`,
+        `Время: ${formatReadableTime(now)}`,
+      ].join('\n');
+    } else if (event === 'rebooted_resumed') {
+      alertText = `🔄 УСТРОЙСТВО ПЕРЕЗАГРУЖЕНО: ${displayManager} (${deviceId}) снова в онлайне.`;
+    }
 
+    if (alertText) {
       const tgRes = await sendTelegramText(botToken, chatId, alertText);
       telegramSent = tgRes.ok;
       if (!tgRes.ok) {

@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 const DEFAULT_SUPABASE_URL = 'https://ylfqcpciypgfmtdodfck.supabase.co/rest/v1/';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Lzhc7syuigeytnHSxOEB7A_aGZHXxyW';
 const SHIFT_ACCESS_KEY = ['Eb8cc', '815'].join('.');
-const STALE_THRESHOLD_MS = 25 * 60 * 1000;
+const STALE_THRESHOLD_MS = 20 * 60 * 1000;
 
 function normalizeSupabaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
@@ -394,13 +394,14 @@ async function runCheckAgentsTask(res: VercelLikeResponse): Promise<void> {
     );
     const botToken = String(companyCfg?.telegram_bot_token || envBotToken).trim();
     const chatId = String(companyCfg?.telegram_chat_id || envChatId).trim();
-    const managerDisplay = String(device.manager_name || '').trim() || device.device_id;
+    const managerDisplay = String(device.manager_name || '').trim() || 'Не указан';
 
     const alertText = [
-      '🚨 ТРЕВОГА БЕЗОПАСНОСТИ: Потеряна связь с агентом!',
+      '🚨 ТРЕВОГА: Устройство пропало из сети без пароля!',
       `Менеджер/Точка: ${managerDisplay}`,
-      `Последний сигнал: ${formatReadableTime(device.last_seen_at)}`,
-      'Причина: приложение принудительно остановлено (Force Stop), отключен интернет или выключен телефон.',
+      `Устройство: ${device.device_id}`,
+      `Последний онлайн: ${formatReadableTime(device.last_seen_at)}`,
+      'Возможная причина: принудительное закрытие приложения (Force Stop), отключение интернета или выключение телефона.',
     ].join('\n');
 
     const tgRes = await sendTelegramMessage(botToken, chatId, alertText);
@@ -621,14 +622,18 @@ export default async function handler(
   const bearer = authHeader.toLowerCase().startsWith('bearer ')
     ? authHeader.slice(7).trim()
     : '';
+  const xCronSecret = getHeaderString(req, 'x-cron-secret');
+  const querySecret = getQueryParam(req, 'secret');
   const apiKeyHeader = getHeaderString(req, 'x-api-key');
   const cronSecret = (process.env.CRON_SECRET || '').trim();
   const uploadApiKey = (process.env.UPLOAD_API_KEY || '').trim();
   const vercelCronHeader = getHeaderString(req, 'x-vercel-cron');
 
   const session = bearer ? verifySessionToken(bearer) : null;
+  const cronSecretCandidates = [bearer, xCronSecret, querySecret].filter(Boolean);
   const matchesCronSecret = Boolean(
-    cronSecret && bearer && constantTimeEquals(bearer, cronSecret)
+    cronSecret &&
+      cronSecretCandidates.some((candidate) => constantTimeEquals(candidate, cronSecret))
   );
   const matchesUploadKey = Boolean(
     uploadApiKey &&
@@ -661,7 +666,8 @@ export default async function handler(
   ) {
     sendJson(res, 401, {
       success: false,
-      error: 'Unauthorized: provide Authorization: Bearer <CRON_SECRET>.',
+      error:
+        'Unauthorized: provide CRON_SECRET via Authorization: Bearer, x-cron-secret header, or ?secret= query parameter.',
     });
     return;
   }
