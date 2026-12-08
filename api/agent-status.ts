@@ -2,25 +2,23 @@ import crypto from 'crypto';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { createClient } from '@supabase/supabase-js';
 
-const DEFAULT_SUPABASE_URL = 'https://ylfqcpciypgfmtdodfck.supabase.co/rest/v1/';
-const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Lzhc7syuigeytnHSxOEB7A_aGZHXxyW';
-const SHIFT_ACCESS_KEY = ['Eb8cc', '815'].join('.');
-
 function normalizeSupabaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
 }
 
+function requireEnv(...names: string[]): string {
+  for (const name of names) {
+    const value = (process.env[name] || '').trim();
+    if (value) return value;
+  }
+  throw new Error(`[RevCall] Missing required environment variable: ${names.join(' or ')}`);
+}
+
+// Server-side code prefers the service role key (bypasses RLS). The anon key is
+// only a fallback for setups where the agent_devices RLS migration is not applied yet.
 const supabase = createClient(
-  normalizeSupabaseUrl(
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      process.env.SUPABASE_URL ||
-      DEFAULT_SUPABASE_URL
-  ),
-  (
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY
-  ).trim()
+  normalizeSupabaseUrl(requireEnv('NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL')),
+  requireEnv('SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_ANON_KEY')
 );
 
 type VercelLikeRequest = IncomingMessage & {
@@ -88,22 +86,18 @@ function verifyMasterAdminApiKey(candidate: string): boolean {
   if (!trimmed) return false;
   const candidates = [
     (process.env.UPLOAD_API_KEY || '').trim(),
-    (process.env.NEXT_PUBLIC_APP_PASSWORD || '').trim(),
     (process.env.ADMIN_PASSWORD || '').trim(),
     (process.env.SUPERADMIN_PASSWORD || '').trim(),
-    SHIFT_ACCESS_KEY,
   ].filter(Boolean);
   return candidates.some((expected) => constantTimeEquals(trimmed, expected));
 }
 
 function getSessionSecret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    process.env.UPLOAD_API_KEY ||
-    process.env.NEXT_PUBLIC_APP_PASSWORD ||
-    process.env.GEMINI_API_KEY ||
-    `revcall-session-${SHIFT_ACCESS_KEY}`
-  ).trim();
+  const secret = (process.env.SESSION_SECRET || '').trim();
+  if (secret.length < 32) {
+    throw new Error('[RevCall] SESSION_SECRET must be set and at least 32 characters long.');
+  }
+  return secret;
 }
 
 function verifySessionToken(

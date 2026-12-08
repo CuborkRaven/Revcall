@@ -11,26 +11,23 @@ import followUpHandler from './api/calls/follow-up.ts';
 import cronHandler from './api/cron.ts';
 import agentStatusHandler from './api/agent-status.ts';
 
-const DEFAULT_SUPABASE_URL = 'https://ylfqcpciypgfmtdodfck.supabase.co/rest/v1/';
-const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Lzhc7syuigeytnHSxOEB7A_aGZHXxyW';
-const SHIFT_ACCESS_KEY = ['Eb8cc', '815'].join('.');
-const SUPERADMIN_FALLBACK_PASS = ['RvC#99xK', '!72mQ'].join('');
-
 function normalizeSupabaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
 }
 
+function requireEnv(...names: string[]): string {
+  for (const name of names) {
+    const value = (process.env[name] || '').trim();
+    if (value) return value;
+  }
+  throw new Error(`[RevCall] Missing required environment variable: ${names.join(' or ')}`);
+}
+
+// Server-side code prefers the service role key (bypasses RLS). The anon key is
+// only a fallback for setups where the agent_devices RLS migration is not applied yet.
 const supabase = createClient(
-  normalizeSupabaseUrl(
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      process.env.SUPABASE_URL ||
-      DEFAULT_SUPABASE_URL
-  ),
-  (
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY
-  ).trim()
+  normalizeSupabaseUrl(requireEnv('NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL')),
+  requireEnv('SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_ANON_KEY')
 );
 
 function constantTimeEquals(a: string, b: string): boolean {
@@ -45,23 +42,22 @@ function verifyMasterAdminApiKey(candidate: string): boolean {
   if (!trimmed) return false;
   const candidates = [
     (process.env.UPLOAD_API_KEY || '').trim(),
-    (process.env.NEXT_PUBLIC_APP_PASSWORD || '').trim(),
     (process.env.ADMIN_PASSWORD || '').trim(),
     (process.env.SUPERADMIN_PASSWORD || '').trim(),
-    SHIFT_ACCESS_KEY,
   ].filter(Boolean);
   return candidates.some((expected) => constantTimeEquals(trimmed, expected));
 }
 
 function getSessionSecret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    process.env.UPLOAD_API_KEY ||
-    process.env.NEXT_PUBLIC_APP_PASSWORD ||
-    process.env.GEMINI_API_KEY ||
-    `revcall-session-${SHIFT_ACCESS_KEY}`
-  ).trim();
+  const secret = (process.env.SESSION_SECRET || '').trim();
+  if (secret.length < 32) {
+    throw new Error('[RevCall] SESSION_SECRET must be set and at least 32 characters long.');
+  }
+  return secret;
 }
+
+// Fail fast at startup instead of on the first login request.
+getSessionSecret();
 
 function signSessionToken(payload: { role: 'superadmin' | 'company'; companyName: string }): string {
   const fullPayload = {
@@ -610,11 +606,9 @@ async function startServer() {
       const lowerLogin = companyInput.toLowerCase();
 
       if (lowerLogin === 'superadmin') {
-        const expectedSuperPass = (
-          process.env.SUPERADMIN_PASSWORD || SUPERADMIN_FALLBACK_PASS
-        ).trim();
+        const expectedSuperPass = (process.env.SUPERADMIN_PASSWORD || '').trim();
 
-        let authorized = constantTimeEquals(passwordInput, expectedSuperPass);
+        let authorized = Boolean(expectedSuperPass) && constantTimeEquals(passwordInput, expectedSuperPass);
 
         if (!authorized) {
           const { data } = await supabase
@@ -650,13 +644,9 @@ async function startServer() {
       }
 
       if (lowerLogin === 'admin') {
-        const expectedAdminPass = (
-          process.env.NEXT_PUBLIC_APP_PASSWORD ||
-          process.env.ADMIN_PASSWORD ||
-          SHIFT_ACCESS_KEY
-        ).trim();
+        const expectedAdminPass = (process.env.ADMIN_PASSWORD || '').trim();
 
-        if (!constantTimeEquals(passwordInput, expectedAdminPass)) {
+        if (!(expectedAdminPass && constantTimeEquals(passwordInput, expectedAdminPass))) {
           return res.status(401).json({
             success: false,
             error: 'Неверный логин или пароль администратора.',
