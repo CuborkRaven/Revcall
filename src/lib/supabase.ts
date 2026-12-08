@@ -1,35 +1,24 @@
 import { createClient } from '@supabase/supabase-js';
 import type { AgentDeviceRecord, AuditRecord, CurrencyCode } from '../types/audit';
 
-const DEFAULT_SUPABASE_URL = 'https://ylfqcpciypgfmtdodfck.supabase.co/rest/v1/';
-const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Lzhc7syuigeytnHSxOEB7A_aGZHXxyW';
-
-function readEnv(key: string): string | undefined {
-  if (typeof import.meta !== 'undefined' && import.meta.env) {
-    const viteVal = (import.meta.env as Record<string, string | undefined>)[key];
-    if (viteVal) return viteVal;
-  }
-  if (typeof process !== 'undefined' && process.env) {
-    return process.env[key];
-  }
-  return undefined;
-}
-
 export function normalizeSupabaseBaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
 }
 
-const resolvedSupabaseUrl = normalizeSupabaseBaseUrl(
-  readEnv('NEXT_PUBLIC_SUPABASE_URL') ||
-    readEnv('SUPABASE_URL') ||
-    DEFAULT_SUPABASE_URL
-);
+// Static references only: a dynamic `import.meta.env[key]` lookup makes Vite inline
+// every NEXT_PUBLIC_* / VITE_* variable into the browser bundle.
+const rawSupabaseUrl = (import.meta.env.NEXT_PUBLIC_SUPABASE_URL as string | undefined) || '';
+const rawSupabaseAnonKey =
+  (import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string | undefined) || '';
 
-const resolvedSupabaseAnonKey = (
-  readEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY') ||
-  readEnv('SUPABASE_ANON_KEY') ||
-  DEFAULT_SUPABASE_ANON_KEY
-).trim();
+if (!rawSupabaseUrl.trim() || !rawSupabaseAnonKey.trim()) {
+  throw new Error(
+    '[RevCall] NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY must be set at build time.'
+  );
+}
+
+const resolvedSupabaseUrl = normalizeSupabaseBaseUrl(rawSupabaseUrl);
+const resolvedSupabaseAnonKey = rawSupabaseAnonKey.trim();
 
 export const supabase = createClient(resolvedSupabaseUrl, resolvedSupabaseAnonKey);
 
